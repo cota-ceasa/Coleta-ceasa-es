@@ -1,4 +1,4 @@
-# COTA CEA$A — app + coleta automática (CEASA-ES)
+# COTA $AFRA — app + coleta automática (CEASA-ES)
 
 ```
 docs/                    app (PWA), publicado no GitHub Pages
