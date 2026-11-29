@@ -102,3 +102,16 @@ O portal rj.gov.br bloqueia os servidores do GitHub. O Rio é coletado pelo work
 Segurança (repositório público): Settings → Actions → General → *Fork pull request
 workflows* → **Require approval for all outside collaborators**. Os workflows deste projeto
 não rodam em pull requests, então código de terceiros não executa no seu PC.
+
+## Login no Firebase (acessos em qualquer aparelho)
+
+Sem configurar, o login fica só no aparelho (modo local). Para usar o Firebase (plano grátis Spark):
+
+1. [Console do Firebase](https://console.firebase.google.com) → **Adicionar projeto** (pode escolher o projeto do Google Cloud que já existe).
+2. **Authentication** → Começar → **E-mail/senha** → Ativar.
+3. **Authentication → Configurações → Domínios autorizados** → adicionar `cota-ceasa.github.io`.
+4. **Firestore Database** → Criar banco (região `southamerica-east1`) → aba **Regras** → colar `firestore.rules` → Publicar.
+5. **Configurações do projeto → Seus apps → Web (</>)** → registrar o app → copiar o `firebaseConfig`
+   para `docs/firebase-config.js` (`window.FIREBASE_CONFIG = { ... };`).
+
+Usuários: Authentication → Usuários. Nome, telefone e favoritos: Firestore → coleção `usuarios`.
