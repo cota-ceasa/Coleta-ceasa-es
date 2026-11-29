@@ -4,4 +4,4 @@
 window.FIREBASE_CONFIG = null;
 
 // WhatsApp do suporte (botão "Esqueci minha senha"), com DDD. Ex.: '27999999999'
-window.WHATSAPP_SUPORTE = '';
+window.WHATSAPP_SUPORTE = '27999611600';
