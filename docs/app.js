@@ -131,7 +131,7 @@ function atualizarBotaoMercados() {
     const ms = dados ? mercadosSel.map(mercadoPor).filter(Boolean) : [];
     b.textContent = apenasFavoritos ? '📍 Todos os locais'
         : ms.length === 1 ? '📍 ' + nomeCurto(ms[0])
-        : ms.length ? '📍 ' + (ms.length <= 3 ? ms.map(m => m.id).join(', ') : `${ms.length} locais`) : '📍 Local';
+        : ms.length ? '📍 ' + (ms.length <= 3 ? ms.map(m => sig(m.id)).join(', ') : `${ms.length} locais`) : '📍 Local';
     el('pop-mercados').querySelectorAll('input').forEach(c => { c.checked = mercadosSel.includes(c.value); });
 }
 function abrirMercados(ev) {
@@ -256,7 +256,7 @@ function renderizarGrid() {
     const merc = ms.map(mercadoPor);
     el('info-boletim').innerHTML = `<i class="fa-regular fa-calendar mr-1 text-ouro ico-campo"></i>` + (merc.length === 1
         ? `Cotação mais recente: <strong class="text-slate-200">${dataBR(merc[0].data, true)}</strong>`
-        : `Cotação mais recente: ${merc.map(m => `<strong class="text-slate-200">${m.id}</strong> ${dataCurta(m.data)}`).join(' · ')}`);
+        : `Cotação mais recente: ${merc.map(m => `<strong class="text-slate-200">${sig(m.id)}</strong> ${dataCurta(m.data)}`).join(' · ')}`);
     el('filtros-lista').classList.toggle('hidden', apenasFavoritos);   // grupo e local não valem nos favoritos
     atualizarBotaoMercados();
     el('info-contagem').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'produto' : 'produtos'}`;
@@ -300,7 +300,7 @@ function criarCardMulti(item, ids, comLocal) {
         return `<div class="bg-mata-950 border border-mata-800 rounded-lg px-2 py-1.5 min-w-0 ${fr.velho ? 'opacity-60' : ''}">
             ${comLocal
                 ? etiquetaCidade(id) + (data ? `<span class="block -ml-1 leading-tight">${data}</span>` : '')
-                : `<span class="text-[11px] font-bold text-slate-300 flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0" style="background:${corMercado(id)}"></span>${esc(id)}${data}</span>`}
+                : `<span class="text-[11px] font-bold text-slate-300 flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0" style="background:${corMercado(id)}"></span>${esc(sig(id))}${data}</span>`}
             <span class="block text-[15px] font-bold whitespace-nowrap leading-tight mt-0.5 ${fr.velho ? 'text-slate-500' : 'text-verde-claro'}">R$ ${preco(c.com)}</span>${varMini(vp)}
         </div>`;
     }).join('');
@@ -410,7 +410,7 @@ function botoesPracas(it) {
     return `<div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praças no gráfico">
         ${dados.mercados.filter(x => it.m[x.id]).map(x => {
             const on = det.mercs.includes(x.id);
-            return `<button data-act="merc" data-arg="${x.id}" aria-pressed="${on}" title="${esc(x.nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(x.id)}"></span>${x.id}</button>`;
+            return `<button data-act="merc" data-arg="${x.id}" aria-pressed="${on}" title="${esc(x.nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(x.id)}"></span>${sig(x.id)}</button>`;
         }).join('')}
     </div>
     ${Object.keys(it.m).length > 1 ? '<p class="text-xs text-slate-500 -mt-2 px-1">Toque nas praças para comparar no gráfico.</p>' : ''}`;
@@ -505,7 +505,7 @@ function renderDetalheMulti() {
         const v = s.pts.map(p => p.v);
         return { mn: Math.min(...v), mx: Math.max(...v), md: v.reduce((a, b) => a + b, 0) / v.length };
     });
-    const cab = ids.map(id => `<th class="text-right pb-2 font-bold text-slate-300 text-sm"><span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${corMercado(id)}"></span>${id}</span></th>`).join('');
+    const cab = ids.map(id => `<th class="text-right pb-2 font-bold text-slate-300 text-sm"><span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${corMercado(id)}"></span>${sig(id)}</span></th>`).join('');
     const linha = (rot, f, first) => `<tr class="${first ? '' : 'border-t border-mata-800'}"><td class="py-2.5 text-slate-300 pr-2">${rot}</td>${ids.map((id, k) => `<td class="text-right font-bold text-white whitespace-nowrap pl-2">${f(id, k)}</td>`).join('')}</tr>`;
     const r = per.rot.toLowerCase();
 

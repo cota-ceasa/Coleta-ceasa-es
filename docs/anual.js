@@ -184,7 +184,7 @@ function renderAnual() {
         </div>
 
         ${pracas.length > 1 ? `<div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praça da análise">
-            ${pracas.map(x => `<button data-act="anual-merc" data-arg="${x.id}" aria-pressed="${x.id === mid}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors ${x.id === mid ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}">${x.id}</button>`).join('')}
+            ${pracas.map(x => `<button data-act="anual-merc" data-arg="${x.id}" aria-pressed="${x.id === mid}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors ${x.id === mid ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}">${sig(x.id)}</button>`).join('')}
         </div>` : ''}
 
         <div class="${box} sempre-escuro">

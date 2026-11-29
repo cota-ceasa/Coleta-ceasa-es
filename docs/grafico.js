@@ -168,7 +168,7 @@ const Graf = {
         this.estM = { series, datas, valor, n, W, ml, mr, x, y };
 
         let o = `<div class="flex flex-wrap gap-x-3 gap-y-1 mb-2">${series.map(s =>
-            `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300"><span class="w-4 h-1 rounded-full" style="background:${s.cor}"></span>${esc(s.id)}</span>`).join('')}</div>`;
+            `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300"><span class="w-4 h-1 rounded-full" style="background:${s.cor}"></span>${esc(sig(s.id))}</span>`).join('')}</div>`;
         o += `<div id="gm-info" aria-live="polite" class="min-h-[52px]">${this.infoM(n - 1)}</div>`;
         o += `<svg id="gm-svg" viewBox="0 0 ${W} ${H}" width="100%" style="touch-action:pan-y;display:block;cursor:crosshair" role="img" aria-label="Gráfico comparando praças. Passe o cursor ou toque para ver cada dia." onpointermove="Graf.hoverM(event)" onpointerdown="Graf.hoverM(event)" onpointerleave="if(event.pointerType==='mouse')Graf.sairM()">`;
         [0, 0.5, 1].forEach(t => {
@@ -200,7 +200,7 @@ const Graf = {
                 let p = null;
                 for (const q of s.pts) { if (q.d <= d) p = q; else break; }
                 const dia = p && p.d !== d ? `<span class="text-[11px] text-slate-500">(${(this.fmtCurta || dataCurta)(p.d)})</span>` : '';
-                return `<span class="inline-flex items-center gap-1.5 text-[15px]"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.cor}"></span><span class="text-slate-400 text-xs font-semibold">${esc(s.id)}</span><b class="text-white">${p ? R$(p.v) : '—'}</b>${dia}</span>`;
+                return `<span class="inline-flex items-center gap-1.5 text-[15px]"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.cor}"></span><span class="text-slate-400 text-xs font-semibold">${esc(sig(s.id))}</span><b class="text-white">${p ? R$(p.v) : '—'}</b>${dia}</span>`;
             }).join('') + '</div>';
     },
 

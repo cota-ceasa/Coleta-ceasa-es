@@ -140,7 +140,7 @@ function renderUnica(it) {
             <p class="text-xs font-bold text-verde-claro uppercase tracking-wide"><i class="fa-solid fa-scale-balanced mr-1"></i>Comparação entre praças</p>
             <p class="text-white text-lg leading-snug">O produto <b>${esc(nome)}</b>, com esse nome, só tem cotação em <b>${esc(nomeCurto(mercadoPor(origem)))}</b>.</p>
             ${outras.length ? `
-                <p class="text-slate-300">Gostaria de comparar com produtos semelhantes em outras praças? Encontramos <b>${esc(it.p)}</b> em ${outras.length} outra${outras.length > 1 ? 's' : ''} praça${outras.length > 1 ? 's' : ''} (${outras.join(', ')}). Em cada praça usamos o tipo de preço mais parecido com o deste item no último mês, e você pode trocar.</p>
+                <p class="text-slate-300">Gostaria de comparar com produtos semelhantes em outras praças? Encontramos <b>${esc(it.p)}</b> em ${outras.length} outra${outras.length > 1 ? 's' : ''} praça${outras.length > 1 ? 's' : ''} (${outras.map(sig).join(', ')}). Em cada praça usamos o tipo de preço mais parecido com o deste item no último mês, e você pode trocar.</p>
                 <div class="flex gap-2">
                     <button data-act="comp-sim" class="flex-1 bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3 transition">Sim, comparar</button>
                     <button data-act="voltar" class="flex-1 bg-mata-800 hover:bg-mata-700 text-white font-semibold rounded-2xl py-3 transition-colors">Não</button>
@@ -194,8 +194,8 @@ function renderComparar() {
         </div>
         ${c.sim ? `<div class="flex items-start gap-2 rounded-xl border border-ouro/40 bg-ouro/10 px-3 py-2.5 text-xs text-slate-200 leading-snug" role="note">
             <i class="fa-solid fa-circle-info text-ouro mt-0.5"></i>
-            <div class="flex-1"><p><b>Produtos semelhantes.</b> ${c.sim.origem}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
-            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-7 shrink-0">${id}</b>
+            <div class="flex-1"><p><b>Produtos semelhantes.</b> ${sig(c.sim.origem)}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
+            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-9 shrink-0">${sig(id)}</b>
                 <select data-comp-tipo="${id}" class="flex-1 min-w-0 bg-mata-900 border border-mata-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-ouro">
                     ${c.sim.grupos[id].map(x => { const v = precoRecente(x, id); return `<option value="${esc(x.k)}"${x === c.sim.escolha[id] ? ' selected' : ''}>${esc(nomeTipo(x))}${v ? ` · R$ ${preco(v)}` : ''}</option>`; }).join('')}
                 </select></label>`).join('')}</div></div>
@@ -205,7 +205,7 @@ function renderComparar() {
             <div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praças comparadas">
                 ${todas.map(id => {
                     const on = c.ids.includes(id);
-                    return `<button data-act="comp-merc" data-arg="${id}" aria-pressed="${on}" title="${esc(mercadoPor(id).nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${id}</button>`;
+                    return `<button data-act="comp-merc" data-arg="${id}" aria-pressed="${on}" title="${esc(mercadoPor(id).nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${sig(id)}</button>`;
                 }).join('')}
             </div>
             <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Toque nas praças para comparar (até ${COMP.MAX}). Marcadas: ${c.ids.length}.`}</p>
@@ -226,13 +226,13 @@ function renderComparar() {
             <table class="w-full text-sm">
                 <tr class="text-xs text-slate-400"><th class="text-left font-semibold pb-1">Praça</th><th class="text-right font-semibold">Média</th><th class="text-right font-semibold">Menor</th><th class="text-right font-semibold">Maior</th><th class="text-right font-semibold">Última</th></tr>
                 ${est.map(e => `<tr class="border-t border-mata-800">
-                    <td class="py-2 font-bold text-white whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${e.cor}"></span>${e.id}</td>
+                    <td class="py-2 font-bold text-white whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${e.cor}"></span>${sig(e.id)}</td>
                     <td class="text-right font-bold text-white">${preco(e.md)}${maisBarata && maisBarata.id === e.id ? ' <i class="fa-solid fa-arrow-down text-verde-claro text-[10px]" title="Menor média"></i>' : ''}</td>
                     <td class="text-right text-slate-200">${preco(e.mn)}</td>
                     <td class="text-right text-slate-200">${preco(e.mx)}</td>
                     <td class="text-right text-slate-200 whitespace-nowrap">${preco(e.u.v)}<span class="block text-[10px] text-slate-500">${dataCurta(e.u.d)}</span></td></tr>`).join('')}
             </table>
-            ${maisBarata ? `<p class="text-xs text-slate-400 mt-2"><i class="fa-solid fa-arrow-down text-verde-claro mr-1"></i>Menor preço médio no período: <b class="text-white">${esc(nomeCurto(mercadoPor(maisBarata.id)))}</b>${est.filter(e => e.id !== maisBarata.id).map(e => ` · ${e.id} ${e.md > maisBarata.md ? '+' : ''}${((e.md / maisBarata.md - 1) * 100).toFixed(0)}%`).join('')}</p>` : ''}
+            ${maisBarata ? `<p class="text-xs text-slate-400 mt-2"><i class="fa-solid fa-arrow-down text-verde-claro mr-1"></i>Menor preço médio no período: <b class="text-white">${esc(nomeCurto(mercadoPor(maisBarata.id)))}</b>${est.filter(e => e.id !== maisBarata.id).map(e => ` · ${sig(e.id)} ${e.md > maisBarata.md ? '+' : ''}${((e.md / maisBarata.md - 1) * 100).toFixed(0)}%`).join('')}</p>` : ''}
         </div>`;
     window.scrollTo(0, y);
 }
