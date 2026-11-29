@@ -103,15 +103,19 @@ Segurança (repositório público): Settings → Actions → General → *Fork p
 workflows* → **Require approval for all outside collaborators**. Os workflows deste projeto
 não rodam em pull requests, então código de terceiros não executa no seu PC.
 
-## Login no Firebase (acessos em qualquer aparelho)
+## Login no Firebase (celular + senha, em qualquer aparelho)
 
-Sem configurar, o login fica só no aparelho (modo local). Para usar o Firebase (plano grátis Spark):
+Sem configurar, o login fica só no aparelho (modo local). Com o Firebase (plano grátis Spark), o
+cliente entra com **celular e senha**, sem e-mail. Por trás, o Firebase usa um e-mail interno
+`tel-27999998888@cotasafra.app` que ninguém vê.
 
 1. [Console do Firebase](https://console.firebase.google.com) → **Adicionar projeto** (pode escolher o projeto do Google Cloud que já existe).
 2. **Authentication** → Começar → **E-mail/senha** → Ativar.
 3. **Authentication → Configurações → Domínios autorizados** → adicionar `cota-ceasa.github.io`.
 4. **Firestore Database** → Criar banco (região `southamerica-east1`) → aba **Regras** → colar `firestore.rules` → Publicar.
 5. **Configurações do projeto → Seus apps → Web (</>)** → registrar o app → copiar o `firebaseConfig`
-   para `docs/firebase-config.js` (`window.FIREBASE_CONFIG = { ... };`).
+   para `docs/firebase-config.js` e preencher `WHATSAPP_SUPORTE`.
 
-Usuários: Authentication → Usuários. Nome, telefone e favoritos: Firestore → coleção `usuarios`.
+- **Clientes**: Authentication → Usuários (o celular aparece no e-mail interno). Nome e favoritos: Firestore → `usuarios`.
+- **Esqueceu a senha** (chega pelo WhatsApp): Authentication → Usuários → procure `tel-<celular>` → ⋮ → **Excluir conta**.
+  Peça para o cliente tocar em **Criar um acesso novo** com o mesmo celular. Os favoritos continuam.
