@@ -1,6 +1,6 @@
 // Login: cadastro, entrada e recuperação de acesso.
-// Com firebase-config.js preenchido, usa o Firebase (Auth + Firestore) e os acessos valem em
-// qualquer aparelho. Sem ele, usa o modo local antigo (localStorage, só neste aparelho).
+// Com firebase-config.js preenchido, usa o Firebase (celular + senha; Firestore) e os acessos
+// valem em qualquer aparelho. Sem ele, usa o modo local antigo (localStorage, só neste aparelho).
 
 // SHA-256 em JavaScript puro. O navegador só oferece crypto.subtle em páginas seguras
 // (https ou localhost); em http pela rede local (ex.: celular) usamos esta versão.
@@ -193,12 +193,16 @@ const AuthLocal = (() => {
 })();
 
 
-// ---------- Firebase (Auth com e-mail e senha + Firestore com nome, telefone e preferências) ----------
+// ---------- Firebase: login com TELEFONE e senha (sem e-mail) ----------
+// Por trás, o Firebase usa um e-mail interno feito do telefone (tel-27999998888@cotasafra.app);
+// o usuário nunca vê. O cadastro (nome, telefone, favoritos) fica em usuarios/{telefone} no Firestore.
+// Esqueceu a senha: chama o suporte no WhatsApp; o dono exclui o acesso no Console do Firebase
+// (Authentication) e a pessoa cria de novo com o mesmo telefone. Os favoritos continuam.
 const AuthNuvem = (() => {
     const K_CACHE = 'cc-fb-sess';             // última sessão, para abrir o app já logado (e offline)
     const V = '10.14.1', SDK = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/firebasejs/${V}/firebase-${m}-compat.js`);
     let usuario = null, prefs = {}, fb = null, prontoP = null, timer = null;
-    let modo = 'in', erro = '', aviso = '', ocupado = false, f = { nome: '', tel: '', email: '' };
+    let modo = 'in', erro = '', ocupado = false, f = { nome: '', tel: '' };
 
     const normTel = (t) => {
         let d = (t || '').replace(/\D/g, '');
@@ -206,91 +210,106 @@ const AuthNuvem = (() => {
         if (d.length === 11 && d.startsWith('0') || d.length === 12 && d.startsWith('0')) d = d.slice(1);
         return d;
     };
+    const telValido = (t) => t.length === 10 || t.length === 11;
+    const fmtTel = (t) => t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t.length === 10 ? `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}` : t;
+    const emailDe = (t) => `tel-${t}@cotasafra.app`;
+    const telDe = (email) => ((email || '').match(/^tel-(\d+)@/) || [])[1] || '';
+
     const carregarScript = (src) => new Promise((ok, falhou) => {
         const s = document.createElement('script');
         s.src = src; s.onload = ok; s.onerror = () => falhou(new Error('sem conexão'));
         document.head.appendChild(s);
     });
-    // carrega o SDK só quando precisa; app, auth e firestore em ordem
     function pronto() {
         if (!prontoP) prontoP = (async () => {
             for (const src of SDK) await carregarScript(src);
             const app = firebase.initializeApp(window.FIREBASE_CONFIG);
-            const auth = app.auth(), db = app.firestore();
-            auth.languageCode = 'pt';
-            fb = { auth, db };
+            fb = { auth: app.auth(), db: app.firestore() };
             return fb;
         })().catch(e => { prontoP = null; throw e; });
         return prontoP;
     }
-    const docUsuario = (uid) => fb.db.collection('usuarios').doc(uid);
+    const docUsuario = (tel) => fb.db.collection('usuarios').doc(tel);
 
     const MSG = {
-        'auth/invalid-email': 'E-mail inválido. Confira se digitou certo.',
-        'auth/email-already-in-use': 'Já existe um acesso com esse e-mail. Use "Já tenho acesso".',
-        'auth/weak-password': 'Use uma senha com pelo menos 6 caracteres.',
-        'auth/invalid-credential': 'E-mail ou senha incorretos.',
-        'auth/wrong-password': 'E-mail ou senha incorretos.',
-        'auth/user-not-found': 'E-mail ou senha incorretos.',
+        'auth/email-already-in-use': 'Esse telefone já tem cadastro. Toque em "Já tenho acesso".',
+        'auth/weak-password': 'A senha precisa ter pelo menos 6 números ou letras.',
+        'auth/invalid-credential': 'Telefone ou senha errados.',
+        'auth/wrong-password': 'Telefone ou senha errados.',
+        'auth/user-not-found': 'Telefone ou senha errados.',
+        'auth/invalid-email': 'Confira o telefone com DDD.',
         'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
-        'auth/network-request-failed': 'Sem conexão com a internet. Tente de novo.',
-        'auth/missing-email': 'Digite seu e-mail.'
+        'auth/network-request-failed': 'Sem internet agora. Tente de novo quando tiver sinal.'
     };
-    const traduzir = (e) => MSG[e && e.code] || (e && e.message === 'sem conexão' ? MSG['auth/network-request-failed'] : 'Não foi possível concluir. Tente de novo.');
+    const traduzir = (e) => MSG[e && e.code] || (e && e.message === 'sem conexão' ? MSG['auth/network-request-failed'] : 'Não deu certo. Tente de novo.');
 
-    const INPUT = 'w-full bg-mata-950 border border-mata-700 rounded-xl px-4 py-3 text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-ouro mb-4';
-    const LABEL = 'block text-sm text-slate-300 mb-1.5';
-    const BTN = 'w-full bg-ouro hover:bg-ouro-escuro text-mata-950 font-bold rounded-xl py-3.5 text-base mt-1 disabled:opacity-60';
-    const LNK = 'w-full text-slate-300 underline py-3 text-sm';
+    const INPUT = 'w-full bg-mata-950 border border-mata-700 rounded-xl px-4 py-3 text-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-ouro mb-4';
+    const LABEL = 'block text-base text-slate-300 mb-1.5';
+    const BTN = 'w-full bg-ouro hover:bg-ouro-escuro text-mata-950 font-bold rounded-xl py-4 text-lg mt-1 disabled:opacity-60';
+    const LNK = 'w-full text-slate-300 underline py-3 text-base';
     function topo(titulo, sub) {
         return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
                     <span class="font-black text-verde-claro">COTA <span class="text-ouro logo-cifrao">$</span>AFRA</span>
                     <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
                 </div>
-                <div class="px-5 py-6"><h2 class="text-2xl font-bold text-white leading-tight">${titulo}</h2><p class="text-slate-400 mt-1 mb-5">${sub}</p>`;
+                <div class="px-5 py-6"><h2 class="text-2xl font-bold text-white leading-tight">${titulo}</h2><p class="text-slate-400 text-base mt-1 mb-5">${sub}</p>`;
     }
-    const msgs = () => (erro ? `<div role="alert" class="bg-rose-500/15 text-rose-300 rounded-xl px-3 py-2.5 text-sm mb-4">${esc(erro)}</div>` : '')
-        + (aviso ? `<div role="status" class="bg-verde/15 text-verde-claro rounded-xl px-3 py-2.5 text-sm mb-4">${esc(aviso)}</div>` : '');
+    const erroH = () => erro ? `<div role="alert" class="bg-rose-500/15 text-rose-300 rounded-xl px-3 py-2.5 text-base mb-4">${esc(erro)}</div>` : '';
     const botao = (txt, acao) => `<button class="${BTN}" onclick="${acao}"${ocupado ? ' disabled' : ''}>${ocupado ? '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Aguarde…' : txt}</button>`;
-    const campoEmail = (enter) => `<label class="${LABEL}" for="em">E-mail</label><input id="em" type="email" inputmode="email" class="${INPUT}" autocapitalize="none" autocomplete="email" placeholder="voce@exemplo.com" value="${esc(f.email)}"${enter ? ` onkeydown="if(event.key==='Enter')${enter}"` : ''}>`;
+    const campoTel = () => `<label class="${LABEL}" for="ph">Seu celular com DDD</label><input id="ph" type="tel" inputmode="tel" class="${INPUT}" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(f.tel)}">`;
+    const linkZap = (tel) => {
+        const num = String(window.WHATSAPP_SUPORTE || '').replace(/\D/g, '');
+        if (!num) return '';
+        const txt = `Olá! Esqueci a senha do COTA $AFRA. Meu celular de cadastro é ${tel ? fmtTel(tel) : '...'}.`;
+        return `https://wa.me/${num.length <= 11 ? '55' + num : num}?text=${encodeURIComponent(txt)}`;
+    };
 
     function html() {
         if (modo === 'rec') {
-            return topo('Recuperar senha', 'Enviamos um link para você criar uma senha nova.') + msgs() +
-                campoEmail('Auth.achar()') + botao('Enviar link', 'Auth.achar()') +
+            const tel = normTel(f.tel), zap = linkZap(tel);
+            return topo('Esqueci minha senha', 'Fale com a gente pelo WhatsApp. Liberamos o seu celular e você cria uma senha nova. Seus favoritos não se perdem.') +
+                campoTel() +
+                (zap ? `<a href="${esc(zap)}" target="_blank" rel="noopener" onclick="this.href=Auth.zap()" class="${BTN} flex items-center justify-center gap-2 no-underline" style="background:#25D366;color:#05120b"><i class="fa-brands fa-whatsapp text-2xl"></i>Chamar no WhatsApp</a>`
+                     : `<p class="text-slate-300 text-base">Fale com quem te indicou o app para liberar o seu celular.</p>`) +
                 `<button class="${LNK}" onclick="Auth.modo('in')">← Voltar</button></div>`;
         }
         const novo = modo === 'new';
-        return topo(novo ? 'Criar acesso' : 'Entrar', novo ? 'Seus favoritos e preferências ficam salvos em qualquer aparelho.' : 'Entre para ver seus produtos favoritos.') + msgs() +
-            (novo ? `<label class="${LABEL}" for="nm">Seu nome</label><input id="nm" class="${INPUT}" autocomplete="name" value="${esc(f.nome)}">
-                     <label class="${LABEL}" for="ph">Telefone com DDD</label><input id="ph" type="tel" inputmode="tel" class="${INPUT}" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(f.tel)}">` : '') +
-            campoEmail() +
-            `<label class="${LABEL}" for="pw">Senha</label><input id="pw" type="password" class="${INPUT}" autocomplete="${novo ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')Auth.enviar()">
+        return topo(novo ? 'Criar acesso' : 'Entrar', novo ? 'Só precisa do seu nome, celular e uma senha. Não precisa de e-mail.' : 'Use o celular e a senha do seu cadastro.') + erroH() +
+            (novo ? `<label class="${LABEL}" for="nm">Seu nome</label><input id="nm" class="${INPUT}" autocomplete="name" value="${esc(f.nome)}">` : '') +
+            campoTel() +
+            `<label class="${LABEL}" for="pw">${novo ? 'Crie uma senha (mínimo 6 números ou letras)' : 'Senha'}</label><input id="pw" type="password" class="${INPUT}" autocomplete="${novo ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')Auth.enviar()">
              ${botao(novo ? 'Criar acesso' : 'Entrar', 'Auth.enviar()')}
              <button class="${LNK}" onclick="Auth.modo('${novo ? 'in' : 'new'}')">${novo ? 'Já tenho acesso' : 'Criar um acesso novo'}</button>` +
             (novo ? '' : `<button class="${LNK}" style="margin-top:-6px" onclick="Auth.modo('rec')">Esqueci minha senha</button>`) + '</div>';
     }
     function mostrar() { abrirFolha(html()); }
-    function falha(m) { erro = m; aviso = ''; ocupado = false; mostrar(); }
+    function falha(m) { erro = m; ocupado = false; mostrar(); }
     const guardarSessao = () => gravarLS(K_CACHE, usuario ? { ...usuario, prefs } : null);
 
-    // grava as preferências no Firestore (agrupa toques seguidos em uma gravação só)
     function salvarNuvem() {
         clearTimeout(timer);
-        const uid = usuario && usuario.uid;
-        if (!uid) return;
+        const tel = usuario && usuario.tel;
+        if (!tel) return;
         timer = setTimeout(async () => {
-            try { await pronto(); await docUsuario(uid).set({ prefs, atualizado: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
+            try { await pronto(); await docUsuario(tel).set({ prefs, atualizado: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
             catch (e) { console.warn('Preferências não salvas na nuvem', e); }
         }, 800);
     }
 
-    async function aoEntrar(user, extra) {
-        const ref = docUsuario(user.uid);
+    // lê o cadastro; num cadastro novo (ou refeito depois de "esqueci a senha"), grava nome e telefone
+    // sem apagar favoritos antigos
+    async function aoEntrar(user, novo) {
+        const tel = telDe(user.email), ref = docUsuario(tel);
         let d = {};
         try { const snap = await ref.get(); d = snap.exists ? snap.data() : {}; } catch (e) { console.warn(e); }
-        if (extra) { d = { ...d, ...extra }; await ref.set(extra, { merge: true }); }
-        usuario = { uid: user.uid, id: user.email, nome: d.nome || user.displayName || user.email };
+        if (novo) {
+            const extra = { nome: novo.nome, tel, uid: user.uid, entrou: firebase.firestore.FieldValue.serverTimestamp() };
+            if (!d.prefs) extra.prefs = novo.prefs;
+            if (!d.criado) extra.criado = firebase.firestore.FieldValue.serverTimestamp();
+            await ref.set(extra, { merge: true });
+            d = { ...d, ...extra };
+        }
+        usuario = { uid: user.uid, tel, id: fmtTel(tel), nome: d.nome || user.displayName || fmtTel(tel) };
         prefs = d.prefs || {};
         guardarSessao();
     }
@@ -298,52 +317,38 @@ const AuthNuvem = (() => {
     return {
         nuvem: true,
         usuario: () => usuario,
-        abrir(m) { modo = m || 'in'; erro = ''; aviso = ''; mostrar(); pronto().catch(() => {}); },
-        modo(m) { modo = m; erro = ''; aviso = ''; mostrar(); },
+        abrir(m) { modo = m || 'in'; erro = ''; mostrar(); pronto().catch(() => {}); },
+        modo(m) { if (el('ph')) f.tel = el('ph').value; modo = m; erro = ''; mostrar(); },
+        zap: () => linkZap(normTel(el('ph') ? el('ph').value : f.tel)),
 
         async enviar() {
             if (ocupado) return;
-            const novo = modo === 'new';
-            const email = el('em').value.trim().toLowerCase(), pw = el('pw').value;
-            f.email = email;
-            if (novo) { f.nome = el('nm').value.trim(); f.tel = el('ph').value; }
-            if (novo && !f.nome) return falha('Digite seu nome.');
+            const novo = modo === 'new', pw = el('pw').value;
+            f.tel = el('ph').value;
+            if (novo) f.nome = el('nm').value.trim();
             const tel = normTel(f.tel);
-            if (novo && (tel.length < 10 || tel.length > 11)) return falha('Digite o telefone com DDD, por exemplo (27) 99999-9999 ou +55 27 99999-9999.');
-            if (!email) return falha('Digite seu e-mail.');
-            if (!pw) return falha('Digite sua senha.');
-            if (novo && pw.length < 6) return falha('Use uma senha com pelo menos 6 caracteres.');
+            if (novo && !f.nome) return falha('Digite seu nome.');
+            if (!telValido(tel)) return falha('Digite o celular com DDD, por exemplo (27) 99999-9999.');
+            if (!pw) return falha('Digite a senha.');
+            if (novo && pw.length < 6) return falha('A senha precisa ter pelo menos 6 números ou letras.');
             ocupado = true; erro = ''; mostrar();
             try {
                 const { auth } = await pronto();
                 if (novo) {
-                    const { user } = await auth.createUserWithEmailAndPassword(email, pw);
+                    const { user } = await auth.createUserWithEmailAndPassword(emailDe(tel), pw);
                     await user.updateProfile({ displayName: f.nome }).catch(() => {});
-                    await aoEntrar(user, { nome: f.nome, tel, email, prefs: aoCriarUsuario(), criado: firebase.firestore.FieldValue.serverTimestamp() });
+                    await aoEntrar(user, { nome: f.nome, prefs: aoCriarUsuario() });
                 } else {
-                    const { user } = await auth.signInWithEmailAndPassword(email, pw);
+                    const { user } = await auth.signInWithEmailAndPassword(emailDe(tel), pw);
                     await aoEntrar(user);
                 }
-                ocupado = false; f = { nome: '', tel: '', email: '' };
+                ocupado = false; f = { nome: '', tel: '' };
                 fecharFolha();
                 aoMudarUsuario();
             } catch (e) { falha(traduzir(e)); }
         },
 
-        async achar() {
-            if (ocupado) return;
-            const email = el('em').value.trim().toLowerCase();
-            f.email = email;
-            if (!email) return falha('Digite seu e-mail.');
-            ocupado = true; erro = ''; mostrar();
-            try {
-                const { auth } = await pronto();
-                await auth.sendPasswordResetEmail(email);
-                ocupado = false; erro = '';
-                aviso = 'Se esse e-mail tiver cadastro, o link chega em alguns minutos. Confira também o spam.';
-                mostrar();
-            } catch (e) { falha(traduzir(e)); }
-        },
+        achar() { this.modo('rec'); },
 
         async sair() {
             clearTimeout(timer);
@@ -354,10 +359,9 @@ const AuthNuvem = (() => {
             try { const { auth } = await pronto(); await auth.signOut(); } catch { /* já saiu localmente */ }
         },
 
-        // abre já com a última sessão deste aparelho; depois confere com o Firebase e traz as preferências
         restaurar() {
             const c = lerLS(K_CACHE, null);
-            if (c && c.uid) { usuario = { uid: c.uid, id: c.id, nome: c.nome }; prefs = c.prefs || {}; }
+            if (c && c.tel) { usuario = { uid: c.uid, tel: c.tel, id: c.id, nome: c.nome }; prefs = c.prefs || {}; }
             pronto().then(({ auth }) => {
                 // só a primeira resposta interessa: depois, entrar e sair já atualizam o estado
                 const parar = auth.onAuthStateChanged(async (user) => {
