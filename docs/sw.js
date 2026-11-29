@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cotacao-campo-v59';
+const CACHE_NAME = 'cotacao-campo-v60';
 
 // Arquivos do próprio app (mesma origem): falha em qualquer um cancela a instalação
 const LOCAL = [
@@ -6,6 +6,7 @@ const LOCAL = [
   './index.html',
   './util.js',
   './grafico.js',
+  './firebase-config.js',
   './auth.js',
   './anual.js',
   './comparar.js',
@@ -21,6 +22,8 @@ const CDN = [
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'
 ];
+
+const CDN_HOSTS = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'www.gstatic.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -67,7 +70,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // CDNs (estilo e ícones): cache primeiro e atualização em segundo plano
+  // Outros sites: só os CDNs de estilo, ícones e do SDK do Firebase passam pelo cache.
+  // O resto (login e banco do Firebase, por exemplo) vai direto para a rede, sem cache.
+  if (!CDN_HOSTS.includes(url.hostname)) return;
+
+  // CDNs: cache primeiro e atualização em segundo plano
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const guardado = await cache.match(req, { ignoreSearch: true });

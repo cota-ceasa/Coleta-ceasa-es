@@ -1,5 +1,6 @@
-// Login local: cadastro, entrada e recuperação de acesso.
-// Os acessos ficam salvos só neste aparelho (localStorage). Em produção, isso viria de um servidor.
+// Login: cadastro, entrada e recuperação de acesso.
+// Com firebase-config.js preenchido, usa o Firebase (Auth + Firestore) e os acessos valem em
+// qualquer aparelho. Sem ele, usa o modo local antigo (localStorage, só neste aparelho).
 
 // SHA-256 em JavaScript puro. O navegador só oferece crypto.subtle em páginas seguras
 // (https ou localhost); em http pela rede local (ex.: celular) usamos esta versão.
@@ -48,7 +49,7 @@ async function hashSenha(sal, senha) {
     return sha256js(txt);
 }
 
-const Auth = (() => {
+const AuthLocal = (() => {
     const K_USERS = 'cc-users', K_SESS = 'cc-sess';
     let usuario = null;                       // { id, nome } quando logado
     // telefone só com DDD + número: aceita +55, 55 e 0 na frente (ex.: +55 27 99999-9999)
@@ -116,6 +117,7 @@ const Auth = (() => {
     }
 
     return {
+        nuvem: false,
         usuario: () => usuario,
         abrir(m) { modo = m || 'in'; erro = ''; mostrar(); },
         modo(m) { modo = m; erro = ''; mostrar(); },
@@ -189,3 +191,197 @@ const Auth = (() => {
         }
     };
 })();
+
+
+// ---------- Firebase (Auth com e-mail e senha + Firestore com nome, telefone e preferências) ----------
+const AuthNuvem = (() => {
+    const K_CACHE = 'cc-fb-sess';             // última sessão, para abrir o app já logado (e offline)
+    const V = '10.14.1', SDK = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/firebasejs/${V}/firebase-${m}-compat.js`);
+    let usuario = null, prefs = {}, fb = null, prontoP = null, timer = null;
+    let modo = 'in', erro = '', aviso = '', ocupado = false, f = { nome: '', tel: '', email: '' };
+
+    const normTel = (t) => {
+        let d = (t || '').replace(/\D/g, '');
+        if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+        if (d.length === 11 && d.startsWith('0') || d.length === 12 && d.startsWith('0')) d = d.slice(1);
+        return d;
+    };
+    const carregarScript = (src) => new Promise((ok, falhou) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok; s.onerror = () => falhou(new Error('sem conexão'));
+        document.head.appendChild(s);
+    });
+    // carrega o SDK só quando precisa; app, auth e firestore em ordem
+    function pronto() {
+        if (!prontoP) prontoP = (async () => {
+            for (const src of SDK) await carregarScript(src);
+            const app = firebase.initializeApp(window.FIREBASE_CONFIG);
+            const auth = app.auth(), db = app.firestore();
+            auth.languageCode = 'pt';
+            fb = { auth, db };
+            return fb;
+        })().catch(e => { prontoP = null; throw e; });
+        return prontoP;
+    }
+    const docUsuario = (uid) => fb.db.collection('usuarios').doc(uid);
+
+    const MSG = {
+        'auth/invalid-email': 'E-mail inválido. Confira se digitou certo.',
+        'auth/email-already-in-use': 'Já existe um acesso com esse e-mail. Use "Já tenho acesso".',
+        'auth/weak-password': 'Use uma senha com pelo menos 6 caracteres.',
+        'auth/invalid-credential': 'E-mail ou senha incorretos.',
+        'auth/wrong-password': 'E-mail ou senha incorretos.',
+        'auth/user-not-found': 'E-mail ou senha incorretos.',
+        'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+        'auth/network-request-failed': 'Sem conexão com a internet. Tente de novo.',
+        'auth/missing-email': 'Digite seu e-mail.'
+    };
+    const traduzir = (e) => MSG[e && e.code] || (e && e.message === 'sem conexão' ? MSG['auth/network-request-failed'] : 'Não foi possível concluir. Tente de novo.');
+
+    const INPUT = 'w-full bg-mata-950 border border-mata-700 rounded-xl px-4 py-3 text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-ouro mb-4';
+    const LABEL = 'block text-sm text-slate-300 mb-1.5';
+    const BTN = 'w-full bg-ouro hover:bg-ouro-escuro text-mata-950 font-bold rounded-xl py-3.5 text-base mt-1 disabled:opacity-60';
+    const LNK = 'w-full text-slate-300 underline py-3 text-sm';
+    function topo(titulo, sub) {
+        return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
+                    <span class="font-black text-verde-claro">COTA <span class="text-ouro logo-cifrao">$</span>AFRA</span>
+                    <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+                <div class="px-5 py-6"><h2 class="text-2xl font-bold text-white leading-tight">${titulo}</h2><p class="text-slate-400 mt-1 mb-5">${sub}</p>`;
+    }
+    const msgs = () => (erro ? `<div role="alert" class="bg-rose-500/15 text-rose-300 rounded-xl px-3 py-2.5 text-sm mb-4">${esc(erro)}</div>` : '')
+        + (aviso ? `<div role="status" class="bg-verde/15 text-verde-claro rounded-xl px-3 py-2.5 text-sm mb-4">${esc(aviso)}</div>` : '');
+    const botao = (txt, acao) => `<button class="${BTN}" onclick="${acao}"${ocupado ? ' disabled' : ''}>${ocupado ? '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Aguarde…' : txt}</button>`;
+    const campoEmail = (enter) => `<label class="${LABEL}" for="em">E-mail</label><input id="em" type="email" inputmode="email" class="${INPUT}" autocapitalize="none" autocomplete="email" placeholder="voce@exemplo.com" value="${esc(f.email)}"${enter ? ` onkeydown="if(event.key==='Enter')${enter}"` : ''}>`;
+
+    function html() {
+        if (modo === 'rec') {
+            return topo('Recuperar senha', 'Enviamos um link para você criar uma senha nova.') + msgs() +
+                campoEmail('Auth.achar()') + botao('Enviar link', 'Auth.achar()') +
+                `<button class="${LNK}" onclick="Auth.modo('in')">← Voltar</button></div>`;
+        }
+        const novo = modo === 'new';
+        return topo(novo ? 'Criar acesso' : 'Entrar', novo ? 'Seus favoritos e preferências ficam salvos em qualquer aparelho.' : 'Entre para ver seus produtos favoritos.') + msgs() +
+            (novo ? `<label class="${LABEL}" for="nm">Seu nome</label><input id="nm" class="${INPUT}" autocomplete="name" value="${esc(f.nome)}">
+                     <label class="${LABEL}" for="ph">Telefone com DDD</label><input id="ph" type="tel" inputmode="tel" class="${INPUT}" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(f.tel)}">` : '') +
+            campoEmail() +
+            `<label class="${LABEL}" for="pw">Senha</label><input id="pw" type="password" class="${INPUT}" autocomplete="${novo ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')Auth.enviar()">
+             ${botao(novo ? 'Criar acesso' : 'Entrar', 'Auth.enviar()')}
+             <button class="${LNK}" onclick="Auth.modo('${novo ? 'in' : 'new'}')">${novo ? 'Já tenho acesso' : 'Criar um acesso novo'}</button>` +
+            (novo ? '' : `<button class="${LNK}" style="margin-top:-6px" onclick="Auth.modo('rec')">Esqueci minha senha</button>`) + '</div>';
+    }
+    function mostrar() { abrirFolha(html()); }
+    function falha(m) { erro = m; aviso = ''; ocupado = false; mostrar(); }
+    const guardarSessao = () => gravarLS(K_CACHE, usuario ? { ...usuario, prefs } : null);
+
+    // grava as preferências no Firestore (agrupa toques seguidos em uma gravação só)
+    function salvarNuvem() {
+        clearTimeout(timer);
+        const uid = usuario && usuario.uid;
+        if (!uid) return;
+        timer = setTimeout(async () => {
+            try { await pronto(); await docUsuario(uid).set({ prefs, atualizado: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
+            catch (e) { console.warn('Preferências não salvas na nuvem', e); }
+        }, 800);
+    }
+
+    async function aoEntrar(user, extra) {
+        const ref = docUsuario(user.uid);
+        let d = {};
+        try { const snap = await ref.get(); d = snap.exists ? snap.data() : {}; } catch (e) { console.warn(e); }
+        if (extra) { d = { ...d, ...extra }; await ref.set(extra, { merge: true }); }
+        usuario = { uid: user.uid, id: user.email, nome: d.nome || user.displayName || user.email };
+        prefs = d.prefs || {};
+        guardarSessao();
+    }
+
+    return {
+        nuvem: true,
+        usuario: () => usuario,
+        abrir(m) { modo = m || 'in'; erro = ''; aviso = ''; mostrar(); pronto().catch(() => {}); },
+        modo(m) { modo = m; erro = ''; aviso = ''; mostrar(); },
+
+        async enviar() {
+            if (ocupado) return;
+            const novo = modo === 'new';
+            const email = el('em').value.trim().toLowerCase(), pw = el('pw').value;
+            f.email = email;
+            if (novo) { f.nome = el('nm').value.trim(); f.tel = el('ph').value; }
+            if (novo && !f.nome) return falha('Digite seu nome.');
+            const tel = normTel(f.tel);
+            if (novo && (tel.length < 10 || tel.length > 11)) return falha('Digite o telefone com DDD, por exemplo (27) 99999-9999 ou +55 27 99999-9999.');
+            if (!email) return falha('Digite seu e-mail.');
+            if (!pw) return falha('Digite sua senha.');
+            if (novo && pw.length < 6) return falha('Use uma senha com pelo menos 6 caracteres.');
+            ocupado = true; erro = ''; mostrar();
+            try {
+                const { auth } = await pronto();
+                if (novo) {
+                    const { user } = await auth.createUserWithEmailAndPassword(email, pw);
+                    await user.updateProfile({ displayName: f.nome }).catch(() => {});
+                    await aoEntrar(user, { nome: f.nome, tel, email, prefs: aoCriarUsuario(), criado: firebase.firestore.FieldValue.serverTimestamp() });
+                } else {
+                    const { user } = await auth.signInWithEmailAndPassword(email, pw);
+                    await aoEntrar(user);
+                }
+                ocupado = false; f = { nome: '', tel: '', email: '' };
+                fecharFolha();
+                aoMudarUsuario();
+            } catch (e) { falha(traduzir(e)); }
+        },
+
+        async achar() {
+            if (ocupado) return;
+            const email = el('em').value.trim().toLowerCase();
+            f.email = email;
+            if (!email) return falha('Digite seu e-mail.');
+            ocupado = true; erro = ''; mostrar();
+            try {
+                const { auth } = await pronto();
+                await auth.sendPasswordResetEmail(email);
+                ocupado = false; erro = '';
+                aviso = 'Se esse e-mail tiver cadastro, o link chega em alguns minutos. Confira também o spam.';
+                mostrar();
+            } catch (e) { falha(traduzir(e)); }
+        },
+
+        async sair() {
+            clearTimeout(timer);
+            usuario = null; prefs = {};
+            guardarSessao();
+            fecharFolha();
+            aoMudarUsuario();
+            try { const { auth } = await pronto(); await auth.signOut(); } catch { /* já saiu localmente */ }
+        },
+
+        // abre já com a última sessão deste aparelho; depois confere com o Firebase e traz as preferências
+        restaurar() {
+            const c = lerLS(K_CACHE, null);
+            if (c && c.uid) { usuario = { uid: c.uid, id: c.id, nome: c.nome }; prefs = c.prefs || {}; }
+            pronto().then(({ auth }) => {
+                // só a primeira resposta interessa: depois, entrar e sair já atualizam o estado
+                const parar = auth.onAuthStateChanged(async (user) => {
+                    parar();
+                    const antes = usuario && usuario.uid;
+                    if (user) {
+                        await aoEntrar(user);
+                        if (antes === user.uid) { carregarPrefs(); sincronizarUI(); if (!det) renderizarGrid(); }
+                        else aoMudarUsuario();
+                    } else if (antes) {
+                        usuario = null; prefs = {}; guardarSessao(); aoMudarUsuario();
+                    }
+                });
+            }).catch(() => { /* offline: segue com a sessão guardada */ });
+        },
+
+        lerPrefs() { return usuario ? prefs : null; },
+        gravarPrefs(p) {
+            if (!usuario) return;
+            prefs = { ...prefs, ...p };
+            guardarSessao();
+            salvarNuvem();
+        }
+    };
+})();
+
+const Auth = window.FIREBASE_CONFIG ? AuthNuvem : AuthLocal;

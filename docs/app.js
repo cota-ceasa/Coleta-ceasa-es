@@ -605,12 +605,12 @@ function abrirConfiguracoes() {
                        <p class="text-sm text-slate-400">${esc(u.id)}</p>
                        <button class="${BT} mt-4 border border-rose-400/40 text-rose-300 hover:bg-rose-500/10" onclick="Auth.sair()">Sair</button>`
                      : `<p class="text-slate-200 font-semibold">Você não está conectado</p>
-                       <p class="text-sm text-slate-400 mt-1 mb-4">Entre para guardar seus favoritos e preferências neste aparelho.</p>
+                       <p class="text-sm text-slate-400 mt-1 mb-4">Entre para guardar seus favoritos e preferências${Auth.nuvem ? ' em qualquer aparelho' : ' neste aparelho'}.</p>
                        <button class="${BT} bg-ouro text-mata-950 hover:bg-ouro-escuro" onclick="Auth.abrir('in')">Entrar</button>
                        <button class="w-full text-slate-300 underline py-3 text-sm" onclick="Auth.abrir('new')">Criar um acesso novo</button>`}
             </div>
 
-            <p class="text-xs text-slate-500">Dados: boletins diários do CEASA, atualizados em ${dados ? dataBR(dados.gerado_em.slice(0, 10)) : '—'}. Os acessos e favoritos ficam salvos só neste aparelho.</p>
+            <p class="text-xs text-slate-500">Dados: boletins diários do CEASA, atualizados em ${dados ? dataBR(dados.gerado_em.slice(0, 10)) : '—'}. ${Auth.nuvem ? 'Os acessos e favoritos ficam salvos na sua conta.' : 'Os acessos e favoritos ficam salvos só neste aparelho.'}</p>
         </div>`);
 }
 
