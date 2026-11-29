@@ -5,7 +5,8 @@
  * Abaixo, um quadro por praça com média, menor, maior e última cotação do período.
  * Item cotado numa praça só: avisa e oferece comparar com produtos semelhantes (mesmo produto e
  * mesma unidade de preço, de qualquer tipo/classificação) nas outras praças. Nesse modo, cada outra
- * praça vira uma linha com a média diária de todos os tipos semelhantes dela.
+ * praça usa UM tipo só: o de preço mais próximo do item nos últimos 30 dias (tipos muito diferentes,
+ * como Breda e Avocado, distorcem uma média). O usuário pode trocar o tipo de cada praça.
  */
 const COMP = {
     MAX: 5,
@@ -25,21 +26,40 @@ function semelhantesDoItem(it, origem) {
     }
     return grupos;
 }
-// média diária do preço comum de vários itens numa praça
-function serieGrupo(itens, id) {
-    const acc = new Map();
-    for (const x of itens) for (const { d, v } of serie(x, id)) {
-        const a = acc.get(d) || [0, 0];
-        a[0] += v; a[1]++;
-        acc.set(d, a);
-    }
-    return [...acc.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, [s, n]]) => ({ d, v: s / n }));
+// preço médio recente (últimos 30 dias de cotação; se não houver, as 5 últimas)
+function precoRecente(x, id) {
+    const p = serie(x, id);
+    if (!p.length) return null;
+    const ini = somarDias(p[p.length - 1].d, -30);
+    const r = p.filter(q => q.d >= ini), use = r.length ? r : p.slice(-5);
+    return use.reduce((a, q) => a + q.v, 0) / use.length;
 }
-// série de uma praça na comparação: o próprio item ou, no modo semelhantes, o grupo daquela praça
+// em cada praça, o tipo cujo preço recente é mais próximo do item de origem (proporcionalmente)
+function tipoMaisProximo(lista, id, ref) {
+    let melhor = lista[0], dist = Infinity;
+    for (const x of lista) {
+        const v = precoRecente(x, id);
+        const d = v && ref ? Math.abs(Math.log(v / ref)) : Infinity;
+        if (d < dist) { dist = d; melhor = x; }
+    }
+    return melhor;
+}
+// série de uma praça na comparação: o próprio item ou, no modo semelhantes, o tipo escolhido daquela praça
 function serieComp(c, it, id) {
     if (!c.sim || id === c.sim.origem) return serie(it, id);
-    return c.sim.cache[id] || (c.sim.cache[id] = serieGrupo(c.sim.grupos[id], id));
+    return serie(c.sim.escolha[id], id);
 }
+const nomeTipo = (x) => [x.d || 'sem tipo', x.e !== 'kg' ? x.e : ''].filter(Boolean).join(' ');
+// troca o tipo usado numa praça (select do quadro "Produtos semelhantes")
+document.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-comp-tipo]');
+    if (!s || !det.comp || !det.comp.sim) return;
+    const x = det.comp.sim.grupos[s.dataset.compTipo].find(i => i.k === s.value);
+    if (!x) return;
+    det.comp.sim.escolha[s.dataset.compTipo] = x;
+    Graf.zoomH = null;
+    renderComparar();
+});
 const pracasComp = (c, it) => c.sim ? c.sim.ids : pracasDoItem(it);
 
 // segunda-feira da semana de uma data ISO
@@ -98,7 +118,9 @@ function compararSemelhantes() {
     const c = det.comp, it = itemPorChave(det.key), origem = pracasDoItem(it)[0];
     const grupos = semelhantesDoItem(it, origem);
     const ids = dados.mercados.map(m => m.id).filter(id => id === origem || grupos[id]);
-    c.sim = { origem, grupos, ids, cache: {} };
+    const ref = precoRecente(it, origem), escolha = {};
+    for (const id of Object.keys(grupos)) escolha[id] = tipoMaisProximo(grupos[id], id, ref);
+    c.sim = { origem, grupos, ids, escolha, ref };
     c.ids = ids.slice(0, COMP.MAX);
     c.unica = false;
     c.aviso = '';
@@ -118,7 +140,7 @@ function renderUnica(it) {
             <p class="text-xs font-bold text-verde-claro uppercase tracking-wide"><i class="fa-solid fa-scale-balanced mr-1"></i>Comparação entre praças</p>
             <p class="text-white text-lg leading-snug">O produto <b>${esc(nome)}</b>, com esse nome, só tem cotação em <b>${esc(nomeCurto(mercadoPor(origem)))}</b>.</p>
             ${outras.length ? `
-                <p class="text-slate-300">Gostaria de comparar com produtos semelhantes em outras praças? Encontramos <b>${esc(it.p)}</b> em ${outras.length} outra${outras.length > 1 ? 's' : ''} praça${outras.length > 1 ? 's' : ''} (${outras.join(', ')}). Os diferentes tipos de cada praça entram juntos, pela média.</p>
+                <p class="text-slate-300">Gostaria de comparar com produtos semelhantes em outras praças? Encontramos <b>${esc(it.p)}</b> em ${outras.length} outra${outras.length > 1 ? 's' : ''} praça${outras.length > 1 ? 's' : ''} (${outras.join(', ')}). Em cada praça usamos o tipo de preço mais parecido com o deste item no último mês, e você pode trocar.</p>
                 <div class="flex gap-2">
                     <button data-act="comp-sim" class="flex-1 bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3 transition">Sim, comparar</button>
                     <button data-act="voltar" class="flex-1 bg-mata-800 hover:bg-mata-700 text-white font-semibold rounded-2xl py-3 transition-colors">Não</button>
@@ -172,8 +194,11 @@ function renderComparar() {
         </div>
         ${c.sim ? `<div class="flex items-start gap-2 rounded-xl border border-ouro/40 bg-ouro/10 px-3 py-2.5 text-xs text-slate-200 leading-snug" role="note">
             <i class="fa-solid fa-circle-info text-ouro mt-0.5"></i>
-            <div><p><b>Produtos semelhantes.</b> ${c.sim.origem}: o próprio item. Nas outras praças, média dos tipos encontrados:</p>
-            <ul class="mt-1 space-y-0.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<li><b>${id}:</b> ${c.sim.grupos[id].map(x => esc([x.d || 'sem tipo', x.e !== 'kg' ? x.e : ''].filter(Boolean).join(' '))).join(' · ')}</li>`).join('')}</ul></div>
+            <div class="flex-1"><p><b>Produtos semelhantes.</b> ${c.sim.origem}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
+            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-7 shrink-0">${id}</b>
+                <select data-comp-tipo="${id}" class="flex-1 min-w-0 bg-mata-900 border border-mata-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-ouro">
+                    ${c.sim.grupos[id].map(x => { const v = precoRecente(x, id); return `<option value="${esc(x.k)}"${x === c.sim.escolha[id] ? ' selected' : ''}>${esc(nomeTipo(x))}${v ? ` · R$ ${preco(v)}` : ''}</option>`; }).join('')}
+                </select></label>`).join('')}</div></div>
         </div>` : ''}
 
         <div>
