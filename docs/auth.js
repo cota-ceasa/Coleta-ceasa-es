@@ -51,6 +51,13 @@ async function hashSenha(sal, senha) {
 const Auth = (() => {
     const K_USERS = 'cc-users', K_SESS = 'cc-sess';
     let usuario = null;                       // { id, nome } quando logado
+    // telefone só com DDD + número: aceita +55, 55 e 0 na frente (ex.: +55 27 99999-9999)
+    const normTel = (t) => {
+        let d = (t || '').replace(/\D/g, '');
+        if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+        if (d.length === 11 && d.startsWith('0') || d.length === 12 && d.startsWith('0')) d = d.slice(1);
+        return d;
+    };
     let modo = 'in', erro = '', f = { nome: '', tel: '', id: '' }, recId = null;
 
     const usuarios = () => lerLS(K_USERS, {});
@@ -122,9 +129,9 @@ const Auth = (() => {
             if (!pw) return falha('Digite sua senha.');
             const u = usuarios();
             if (novo) {
-                const tel = f.tel.replace(/\D/g, '');
+                const tel = normTel(f.tel);
                 if (!f.nome) return falha('Digite seu nome.');
-                if (tel.length < 10 || tel.length > 11) return falha('Digite o telefone com DDD, por exemplo (27) 99999-9999.');
+                if (tel.length < 10 || tel.length > 11) return falha('Digite o telefone com DDD, por exemplo (27) 99999-9999 ou +55 27 99999-9999.');
                 if (pw.length < 4) return falha('Use uma senha com pelo menos 4 caracteres.');
                 if (u[id]) return falha('Esse usuário já existe. Use "Já tenho acesso".');
                 const s = sal();
@@ -141,7 +148,7 @@ const Auth = (() => {
         },
 
         achar() {
-            const nm = el('rn').value.trim().toLowerCase(), tl = el('rw').value.replace(/\D/g, '');
+            const nm = el('rn').value.trim().toLowerCase(), tl = normTel(el('rw').value);
             f.nome = el('rn').value.trim();
             if (!nm || !tl) return falha('Preencha o nome e o telefone.');
             const u = usuarios();
