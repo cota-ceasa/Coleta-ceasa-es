@@ -71,7 +71,7 @@ const AuthLocal = (() => {
 
     function topo(titulo, sub) {
         return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
-                    <span class="font-black text-verde-claro">COTA <span class="text-ouro logo-cifrao">$</span>AFRA</span>
+                    <span class="font-black text-verde-claro">PREÇO À VI<span class="text-ouro logo-cifrao">$</span>TA</span>
                     <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
                 </div>
                 <div class="px-5 py-6"><h2 class="text-2xl font-bold text-white leading-tight">${titulo}</h2><p class="text-slate-400 mt-1 mb-5">${sub}</p>`;
@@ -249,7 +249,7 @@ const AuthNuvem = (() => {
     const LNK = 'w-full text-slate-300 underline py-3 text-base';
     function topo(titulo, sub) {
         return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
-                    <span class="font-black text-verde-claro">COTA <span class="text-ouro logo-cifrao">$</span>AFRA</span>
+                    <span class="font-black text-verde-claro">PREÇO À VI<span class="text-ouro logo-cifrao">$</span>TA</span>
                     <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
                 </div>
                 <div class="px-5 py-6"><h2 class="text-2xl font-bold text-white leading-tight">${titulo}</h2><p class="text-slate-400 text-base mt-1 mb-5">${sub}</p>`;
@@ -260,7 +260,7 @@ const AuthNuvem = (() => {
     const linkZap = (tel) => {
         const num = String(window.WHATSAPP_SUPORTE || '').replace(/\D/g, '');
         if (!num) return '';
-        const txt = `Olá! Esqueci a senha do COTA $AFRA. Meu celular de cadastro é ${tel ? fmtTel(tel) : '...'}.`;
+        const txt = `Olá! Esqueci a senha do PREÇO À VI$TA. Meu celular de cadastro é ${tel ? fmtTel(tel) : '...'}.`;
         return `https://wa.me/${num.length <= 11 ? '55' + num : num}?text=${encodeURIComponent(txt)}`;
     };
 

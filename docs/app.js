@@ -1,4 +1,4 @@
-// COTA $AFRA — lista de cotações, cards, detalhe com histórico e configurações
+// PREÇO À VI$TA — lista de cotações, cards, detalhe com histórico e configurações
 // Depende de: util.js, grafico.js, auth.js (carregados antes)
 
 const LS_ANON = 'cc-anon';  // preferências de quem não entrou (favoritos, mercado)
