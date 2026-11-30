@@ -226,6 +226,12 @@ function mostrarVazio(html) {
 
 // ---------- lista ----------
 // Busca tolerante (digitada ou por voz): ignora acentos e aceita pequenos erros de digitação ("tomte" acha "tomate")
+// palavras que existem no catálogo: buscadas sem tolerância ("abacate" não traz "abacaxi")
+let catalogo = { de: null, txt: '' };
+const noCatalogo = (w) => {
+    if (catalogo.de !== dados) catalogo = { de: dados, txt: dados.itens.map(i => norm(i.p + ' ' + i.d)).join(' | ') };
+    return catalogo.txt.includes(w);
+};
 function casaBusca(it, busca) {
     if (!busca) return true;
     const alvo = norm(it.p + ' ' + it.d + ' ' + it.d.replace(/\bLonga Vida\b/g, 'LV'));   // aceita também a abreviação mostrada no card
@@ -233,6 +239,7 @@ function casaBusca(it, busca) {
     // vírgula separa alternativas ("tomate, batata" = tomate ou batata); dentro de cada uma valem todas as palavras
     return busca.split(',').map(s => s.trim()).filter(Boolean).some(g => g.split(' ').filter(Boolean).every(w => {
         if (alvo.includes(w)) return true;
+        if (noCatalogo(w)) return false;
         const tol = w.length < 4 ? 0 : w.length < 7 ? 1 : 2;
         return tol > 0 && palavras.some(t => distancia(w, t) <= tol || (t.length > w.length && distancia(w, t.slice(0, w.length)) <= tol));
     }));
