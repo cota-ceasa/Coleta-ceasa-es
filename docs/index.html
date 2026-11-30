@@ -58,9 +58,11 @@
         html.claro .logo-cifrao, html.claro i.text-ouro, html.claro .text-ouro i, html.claro button.text-ouro {
             color: #FFDF00; text-shadow: -1px 0 #9A7D00, 1px 0 #9A7D00, 0 -1px #9A7D00, 0 1px #9A7D00; }
         /* estrelas de favorito (SVG): amarelas com o mesmo contorno fino da lua (text-shadow não pega em SVG) */
-        html.claro #btn-fav-header[aria-pressed="false"] svg, html.claro [data-act="fav"] svg {
-            color: #FFDF00; filter: drop-shadow(-1px 0 0 #9A7D00) drop-shadow(1px 0 0 #9A7D00) drop-shadow(0 -1px 0 #9A7D00) drop-shadow(0 1px 0 #9A7D00); }
-        html.claro .sempre-escuro [data-act="fav"] svg { filter: none; }
+        /* estrelas de favorito (SVG): amarelas com contorno fino só por fora (recorte #fora-estrela), como a lua */
+        .contorno-estrela { display: none; }
+        html.claro #btn-fav-header[aria-pressed="false"] svg, html.claro [data-act="fav"] svg { color: #FFDF00; }
+        html.claro #btn-fav-header[aria-pressed="false"] .contorno-estrela, html.claro [data-act="fav"] .contorno-estrela { display: inline; }
+        html.claro .sempre-escuro [data-act="fav"] .contorno-estrela { display: none; }
         html.claro .bg-ouro\/10 { background-color: rgba(255, 223, 0, .14); }
         html.claro .hover\:bg-ouro\/10:hover, html.claro .hover\:bg-ouro\/20:hover { background-color: rgba(255, 223, 0, .3); }
         html.claro .border-ouro\/30, html.claro .border-ouro\/40, html.claro .border-ouro\/60 { border-color: #9A7D00; }
@@ -104,6 +106,8 @@
     </style>
 </head>
 <body class="bg-black text-slate-100 min-h-screen font-sans antialiased">
+<!-- recorte "fora da estrela": o contorno das estrelas de favorito aparece só do lado de fora -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="fora-estrela" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="M-2-2H26V26H-2ZM12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></clipPath></defs></svg>
 <!-- Moldura de celular: o app sempre usa a largura de uma tela de celular, mesmo no PC -->
 <div id="app" class="w-full max-w-md mx-auto min-h-screen flex flex-col bg-mata-950 border-x border-mata-800 shadow-2xl shadow-black">
 
@@ -133,7 +137,7 @@
 
                 <!-- Favoritos: estrela vazada (inativo) / preenchida (filtro ligado) -->
                 <button onclick="toggleFiltroFavoritos()" id="btn-fav-header" title="Meus Favoritos" aria-pressed="false" class="bg-mata-800 hover:bg-mata-700 border border-mata-700 text-ouro p-2.5 rounded-xl transition-all duration-200 flex items-center justify-center relative">
-                    <svg id="ico-fav-header" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>
+                    <svg id="ico-fav-header" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path class="contorno-estrela" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z" fill="none" stroke="#9A7D00" stroke-width="3.8" clip-path="url(#fora-estrela)"/><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>
                     <span id="fav-count-badge" class="absolute -top-1 -right-1 bg-ouro text-mata-950 text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">0</span>
                 </button>
             </div>
