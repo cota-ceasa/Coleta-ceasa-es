@@ -273,7 +273,6 @@ function renderizarGrid() {
     btnFav.setAttribute('aria-pressed', apenasFavoritos);
     btnFav.classList.toggle('bg-ouro', apenasFavoritos);
     btnFav.classList.toggle('text-mata-950', apenasFavoritos);
-    btnFav.classList.toggle('bg-mata-800', !apenasFavoritos);
     btnFav.classList.toggle('text-ouro', !apenasFavoritos);
     el('ico-fav-header').setAttribute('fill', apenasFavoritos ? 'currentColor' : 'none');
     el('chip-fav').classList.toggle('hidden', !apenasFavoritos);
