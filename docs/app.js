@@ -225,16 +225,17 @@ function mostrarVazio(html) {
 }
 
 // ---------- lista ----------
-// Busca tolerante: ignora acentos e aceita pequenos erros de digitação ("tomte" acha "tomate")
+// Busca tolerante (digitada ou por voz): ignora acentos e aceita pequenos erros de digitação ("tomte" acha "tomate")
 function casaBusca(it, busca) {
     if (!busca) return true;
     const alvo = norm(it.p + ' ' + it.d + ' ' + it.d.replace(/\bLonga Vida\b/g, 'LV'));   // aceita também a abreviação mostrada no card
     const palavras = alvo.split(/[\s\-\/]+/);
-    return busca.split(' ').filter(Boolean).every(w => {
+    // vírgula separa alternativas ("tomate, batata" = tomate ou batata); dentro de cada uma valem todas as palavras
+    return busca.split(',').map(s => s.trim()).filter(Boolean).some(g => g.split(' ').filter(Boolean).every(w => {
         if (alvo.includes(w)) return true;
         const tol = w.length < 4 ? 0 : w.length < 7 ? 1 : 2;
         return tol > 0 && palavras.some(t => distancia(w, t) <= tol || (t.length > w.length && distancia(w, t.slice(0, w.length)) <= tol));
-    });
+    }));
 }
 
 function renderizarGrid() {
@@ -572,6 +573,7 @@ function limparFiltros() {
     categoriaAtual = 'todos';
     el('select-categoria').value = 'todos';
     el('input-busca').value = '';
+    if (typeof mostrarVoz === 'function') mostrarVoz('');
     renderizarGrid();
 }
 function filtrarCategoria(cat) { categoriaAtual = cat; renderizarGrid(); }
@@ -583,7 +585,7 @@ function alternarPracaDetalhe(id) {
     det.mercs = dados.mercados.map(m => m.id).filter(x => novo.includes(x));
     renderDetalhe();
 }
-function filtrarProdutos() { renderizarGrid(); }
+function filtrarProdutos() { if (typeof mostrarVoz === 'function') mostrarVoz(''); renderizarGrid(); }
 
 // ---------- conta e configurações ----------
 function abrirModalAuth(aba) {
