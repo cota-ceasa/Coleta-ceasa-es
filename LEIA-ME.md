@@ -1,4 +1,4 @@
-# COTA $AFRA — app + coleta automática (CEASA-ES)
+# PREÇO À VI$TA — app + coleta automática (CEASA-ES)
 
 ```
 docs/                    app (PWA), publicado no GitHub Pages

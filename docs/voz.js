@@ -1,4 +1,4 @@
-// COTA $AFRA — busca por voz (reconhecimento de fala do próprio navegador, sem servidor)
+// PREÇO À VI$TA — busca por voz (reconhecimento de fala do próprio navegador, sem servidor)
 // Fala livre ("tomate e batata em Vitória e São Paulo", "frutas em BH", "meus favoritos")
 // vira filtros: produtos (busca com vírgula = "ou"), praças, tipo de produto e favoritos.
 // Depende de: util.js, app.js (dados, aplicarMercados, renderizarGrid...)

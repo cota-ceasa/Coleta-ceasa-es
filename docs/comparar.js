@@ -1,4 +1,4 @@
-/* COTA $AFRA — Comparação histórica entre praças (até 5)
+/* PREÇO À VI$TA — Comparação histórica entre praças (até 5)
  * Abre a partir do detalhe de um produto. Uma linha por praça com o preço comum ao longo do tempo:
  * preço diário (1 e 3 meses) ou média semanal (1 ano). Mesmos períodos do detalhe (até 1 ano);
  * mais que isso, só sob consulta.
