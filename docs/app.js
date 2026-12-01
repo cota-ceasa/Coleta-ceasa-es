@@ -644,7 +644,7 @@ document.addEventListener('click', (e) => {
                 <div class="bg-mata-900 border border-ouro/40 rounded-2xl p-6">
                     <i class="fa-solid fa-chart-line text-ouro text-3xl mb-3"></i>
                     <h3 class="text-xl font-bold text-white mb-2">Mais dados sob consulta</h3>
-                    <p class="text-slate-300 leading-relaxed">Para mais dados e análises, entre em contato pelo email <a href="mailto:cota.ceasa@gmail.com" class="botao-ouro font-semibold break-all">cota.ceasa@gmail.com</a></p>
+                    <p class="text-slate-300 leading-relaxed">Para mais dados e análises, entre em contato pelo email <a href="mailto:precoavista@gmail.com" class="botao-ouro font-semibold break-all">precoavista@gmail.com</a></p>
                     <button onclick="fecharFolha()" class="mt-5 w-full bg-ouro text-mata-950 font-bold py-3 rounded-xl">Fechar</button>
                 </div>
             </div>`); break;
