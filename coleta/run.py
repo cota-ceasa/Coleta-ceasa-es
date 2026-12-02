@@ -49,8 +49,9 @@ def normalizar_dia(conn, c, d, mapa):
     return True
 
 
-def coletar(c, page, conn, inicio, fim, maximo, prazo=None):
-    feitas = db.datas_resolvidas(conn, c.id)
+def coletar(c, page, conn, inicio, fim, maximo, prazo=None, rebaixar=False):
+    # rebaixar: baixa de novo o que já foi coletado no período (depois de corrigir o leitor de PDF)
+    feitas = set() if rebaixar else db.datas_resolvidas(conn, c.id)
     mapa = juncao.carregar(conn)
     sem_parser = False
     c.inicio = inicio  # coletores que navegam por ano/mês (RJ) pulam o que é anterior
@@ -152,6 +153,7 @@ def main():
     ap.add_argument("--limite-min", type=float, default=float(os.environ.get("LIMITE_MIN") or 0),
                     help="para de baixar após N minutos (deixa folga p/ normalizar e publicar antes\n"
                          "do timeout do job). 0 = sem limite")
+    ap.add_argument("--rebaixar", action="store_true", help="baixa de novo os boletins do período, mesmo os já coletados")
     ap.add_argument("--headed", action="store_true", help="mostra o navegador (uso local)")
     a = ap.parse_args()
 
@@ -204,7 +206,7 @@ def main():
         for c in ([] if a.renormalizar else alvo):  # uma CEASA com problema não derruba as outras
             ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))  # o site usa certificado de IP
             try:
-                coletar(c, ctx.new_page(), conn, inicio, hoje, a.max, prazo)
+                coletar(c, ctx.new_page(), conn, inicio, hoje, a.max, prazo, a.rebaixar)
             except Exception as e:  # noqa: BLE001
                 falhas += 1
                 print(f"[{c.id}] FALHOU: {e}")

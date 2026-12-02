@@ -40,6 +40,10 @@ on:
         description: "Refazer a padronização dos boletins já baixados (sem baixar de novo)"
         type: boolean
         default: false
+      rebaixar:
+        description: "Baixar de novo os boletins do período, mesmo os já coletados (use com 'ceasas')"
+        type: boolean
+        default: false
       juncoes_simular:
         description: "Só listar as séries que seriam juntadas por troca de nome (sem alterar o banco)"
         type: boolean
@@ -122,6 +126,7 @@ jobs:
           JUNCOES: ${{ inputs.juncoes_simular && 'simular' || 'aplicar' }}
           MAXIMO: ${{ inputs.max }}
           RENORMALIZAR: ${{ inputs.renormalizar }}
+          REBAIXAR: ${{ inputs.rebaixar }}
           PERFIL: ${{ inputs.perfil }}
           CEASAS: ${{ inputs.ceasas }}
         run: |
@@ -129,6 +134,7 @@ jobs:
           ARGS="--onde nuvem --max ${MAXIMO:-40} --perfil ${PERFIL:-computador}"
           if [ -n "$INICIO" ]; then ARGS="$ARGS --inicio $INICIO"; fi
           if [ "$RENORMALIZAR" = "true" ]; then ARGS="$ARGS --renormalizar"; fi
+          if [ "$REBAIXAR" = "true" ]; then ARGS="$ARGS --rebaixar"; fi
           if [ -n "$CEASAS" ]; then ARGS="$ARGS --ceasa $CEASAS"; fi
           python -m coleta.run $ARGS
 
