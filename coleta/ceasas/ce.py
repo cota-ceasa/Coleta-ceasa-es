@@ -44,6 +44,12 @@ APELIDOS = {
     "OVOS VERNELHO": "Ovos",
     "ARROZ BENEFICIADO": "Arroz",
     "LINGUICA": "Linguiça",
+    "LIMAO TAYTI": "Limão Tahiti",
+    "MAMAO MAMA HAWAI": "Mamão Havaí",
+    "GEMGIBRE": "Gengibre",
+    "QUEIJO QUALHO": "Queijo Coalho",
+    "GOMA FRESCA": "Goma de Tapioca",
+    "SALSINHA": "Salsa",
     "SOLEIL IOGURTE": "Iogurte",
     "FECULA DE MANDIOCA": "Fécula de Mandioca",
     "OREGANO": "Orégano",
@@ -130,6 +136,10 @@ def linhas_do_pdf(dados, grupo=""):
                 nums = [w["text"] for w in sorted(g, key=lambda w: w["x0"]) if xn <= w["x0"] < xp]
                 f = faixa_de(a)
                 cab_f = " ".join(w["text"] for w in sorted(soltos.get(f, []), key=lambda w: (w["top"], w["x0"]))) if f else ""
+                if f and not cab_f and faixas.index(f) > 0:   # Tianguá: o nome fica numa faixa só dele, logo acima
+                    ant = faixas[faixas.index(f) - 1]
+                    if soltos.get(ant) and not any(ant[0] <= y + 2 < ant[1] for y in ancoras):
+                        cab_f = " ".join(w["text"] for w in sorted(soltos[ant], key=lambda w: (w["top"], w["x0"])))
                 if not faixas and soltos.get(None):   # tabela sem linhas: cabeçalho = último texto sem preço acima
                     acima = [w for w in soltos[None] if w["top"] < a - 3]
                     if acima:
@@ -229,6 +239,8 @@ class ColetorCE(ColetorBA):
                 continue
             emprestado = cab.startswith("~")
             nc, nv = _norm(cab.lstrip("~")), _norm(var)
+            if nc in ("OUTROS", "DIVERSOS"):
+                nc = ""   # título de seção, não é produto
             if re.sub(r"[^A-Z ]", " ", nc).split()[:1] == ["PEIXE"] and nv:
                 nc = ""   # 'PEIXE D'AGUA DOCE' + 'TILÁPIA': o nome é a variedade
             if nc and nv and nv != nc:
@@ -243,7 +255,7 @@ class ColetorCE(ColetorBA):
             if "IMPORT" in _norm(proc) and "IMPORT" not in desc:
                 desc += " IMPORTADO"
             ok_data = datas_pdf <= {data}
-            u = re.sub(r"\bBAND\b\.?", "BANDEJA", _norm(und)).replace(" C/", " ")
+            u = re.sub(r"\bBAND\b\.?", "BANDEJA", _norm(und)).replace(" C/", " ").replace("KIG", "KG")
             emb = "UN" if u in ("UMA", "UM", "UNIDADE", "PE") else "KG" if u == "KS" else embalagem_pe(u)
             c = cotacao(desc, emb, mn, com, mx, SITUACAO_PE.get(s[:3], ""), apelidos=APELIDOS,
                         data_ok=ok_data)

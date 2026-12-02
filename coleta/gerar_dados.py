@@ -46,7 +46,7 @@ GRUPOS = {
                "Morango", "Laranja Mimo", "Banana", "Cajarana", "Jatobá", "Murici", "Pepinete", "Pequi", "Pêra", "Pêssego", "Tangerina", "Uva (outras)", "Uva Itália", "Uva Niágara", "Uva Passa"],
     "ovos_graos": ["Açúcar", "Amendoim", "Arroz", "Azeite de Dendê", "Castanha de Caju", "Farelo de Trigo", "Feijão Fradinho", "Leite de Coco", "Pinhão", "Sal", "Trigo", "Farinha de Mandioca", "Feijão Carioca", "Feijão Manteiga", "Feijão Preto",
                    "Feijão Vermelho", "Fubá", "Milho Seco", "Ovos", "Ovos de Codorna", "Café", "Farinha de Trigo", "Feijão Branco", "Feijão", "Fécula de Mandioca", "Macarrão",
-                   "Alpiste", "Painço", "Rapadura",
+                   "Alpiste", "Painço", "Rapadura", "Goma de Tapioca",
                    "Óleo de Soja"],
     "pescados": ["Anchova", "Atum", "Cação", "Catuá", "Espada", "Marlin", "Merluza", "Robalo", "Badejo", "Bagre", "Bonito", "Cavala", "Cavalinha", "Cioba", "Corvina Congelada", "Dentão", "Dourado", "Garoupa", "Lula", "Namorado", "Olho de Boi", "Palombeta", "Papa-terra", "Parati", "Pé de Banco", "Peroá", "Pescada", "Piraúna", "Polvo", "Sarda", "Sardinha Congelada", "Tambacu", "Tilápia", "Traíra", "Trilha", "Xaréu", "Xixarro", "Bacalhau", "Camarão", "Corvina", "Manjuba", "Mistura de Peixes", "Panga", "Pargo", "Pescadinha",
                  "Raia", "Sardinha", "Tainha", "Albacora", "Castanha (peixe)", "Lagosta"],
