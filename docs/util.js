@@ -15,6 +15,15 @@ const SIGLA = {
     CWB: 'Curitiba', MGA: 'Maringá', LDA: 'Londrina', FOZ: 'Foz do Iguaçu', CVL: 'Cascavel'
 };
 const sig = (id) => SIGLA[id] || id;
+// Nome do estado por extenso (as siglas continuam valendo por dentro)
+const ESTADOS = {
+    AC: 'Acre', AL: 'Alagoas', AM: 'Amazonas', AP: 'Amapá', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal',
+    ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MG: 'Minas Gerais', MS: 'Mato Grosso do Sul',
+    MT: 'Mato Grosso', PA: 'Pará', PB: 'Paraíba', PE: 'Pernambuco', PI: 'Piauí', PR: 'Paraná',
+    RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RO: 'Rondônia', RR: 'Roraima', RS: 'Rio Grande do Sul',
+    SC: 'Santa Catarina', SE: 'Sergipe', SP: 'São Paulo', TO: 'Tocantins'
+};
+const estado = (uf) => ESTADOS[uf] || uf;
 
 // localStorage com tolerância a falhas (modo privado, bloqueio de dados do site etc.)
 const MEM = {};

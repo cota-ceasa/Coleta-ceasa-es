@@ -205,7 +205,7 @@ function renderComparar() {
             <div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praças comparadas">
                 ${todas.map(id => {
                     const on = c.ids.includes(id);
-                    return `<button data-act="comp-merc" data-arg="${id}" aria-pressed="${on}" title="${esc(mercadoPor(id).nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${sig(id)}</button>`;
+                    return `<button data-act="comp-merc" data-arg="${id}" aria-pressed="${on}" title="${esc(comEstado(mercadoPor(id).nome))}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${sig(id)}</button>`;
                 }).join('')}
             </div>
             <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Toque nas praças para comparar (até ${COMP.MAX}). Marcadas: ${c.ids.length}.`}</p>

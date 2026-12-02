@@ -13,7 +13,8 @@ const periodosDe = ids => PERIODOS.filter(p => !p.so || ids.every(id => id === p
 // cor de cada praça nos gráficos de comparação (boa leitura no fundo claro e no escuro)
 const CORES = ['#22c55e', '#3b82f6', '#f97316', '#ec4899', '#a855f7', '#14b8a6', '#FFDF00', '#ef4444'];
 const corMercado = id => CORES[Math.max(0, dados.mercados.findIndex(m => m.id === id)) % CORES.length];
-const nomeCurto = m => m.nome.replace(/^CEASA\s*-\s*/i, '');
+const comEstado = n => n.replace(/\(([A-Z]{2})\)\s*$/, (t, uf) => `(${estado(uf)})`);   // 'Vitória (ES)' -> 'Vitória (Espírito Santo)'
+const nomeCurto = m => comEstado(m.nome.replace(/^CEASA\s*-\s*/i, ''));
 const cidade = id => nomeCurto(mercadoPor(id)).replace(/\s*\([^)]*\)\s*$/, '');   // 'Vitória (ES)' -> 'Vitória'
 // nome da cidade na pastilha de preço (favoritos misturam praças)
 const etiquetaCidade = (id, extra = '') => `<span class="flex items-start gap-1 text-[10px] font-bold text-slate-300 leading-tight min-w-0 ${extra}"><span class="w-2 h-2 rounded-full shrink-0 mt-px" style="background:${corMercado(id)}"></span><span>${esc(cidade(id))}</span></span>`;
@@ -107,7 +108,7 @@ function montarMercados() {
             <label class="flex items-center gap-2.5 pl-5 pr-3 py-2 rounded-lg hover:bg-mata-800 cursor-pointer text-sm text-slate-200">
                 <input type="checkbox" value="${esc(m.id)}" onchange="marcarMercado(this)" class="w-4 h-4 accent-[#FFDF00] shrink-0">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${corMercado(m.id)}"></span>
-                <span class="truncate">${esc(ufDe(m) ? nomeCurto(m).replace(/\s*\([A-Z]{2}\)\s*$/, '') : nomeCurto(m))}</span>${ehCapital(m) ? '<span class="ml-auto text-[10px] font-semibold text-ouro ico-campo uppercase shrink-0">capital</span>' : ''}
+                <span class="truncate">${esc(ufDe(m) ? nomeCurto(m).replace(/\s*\([^)]*\)\s*$/, '') : nomeCurto(m))}</span>${ehCapital(m) ? '<span class="ml-auto text-[10px] font-semibold text-ouro ico-campo uppercase shrink-0">capital</span>' : ''}
             </label>`;
     el('pop-mercados').innerHTML = `
         <div class="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
@@ -121,7 +122,7 @@ function montarMercados() {
         <div class="max-h-[60vh] overflow-y-auto">
         ${mercadosPorRegiao().map(r => `
             <p class="px-3 pt-2.5 pb-0.5 text-xs font-bold text-verde-claro uppercase tracking-wide">${esc(r.regiao)}</p>
-            ${r.estados.map(e => `${e.uf ? `<p class="px-3 pt-1 text-[11px] font-semibold text-slate-400">${esc(e.uf)}</p>` : ''}${e.mercados.map(linha).join('')}`).join('')}`).join('')}
+            ${r.estados.map(e => `${e.uf ? `<p class="px-3 pt-1 text-[11px] font-semibold text-slate-400">${esc(estado(e.uf))}</p>` : ''}${e.mercados.map(linha).join('')}`).join('')}`).join('')}
         </div>
         <button onclick="fecharMercados()" class="w-full mt-1 bg-ouro text-mata-950 font-bold rounded-lg py-2 text-sm">Pronto</button>`;
 }
@@ -417,7 +418,7 @@ function botoesPracas(it) {
     return `<div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praças no gráfico">
         ${dados.mercados.filter(x => it.m[x.id]).map(x => {
             const on = det.mercs.includes(x.id);
-            return `<button data-act="merc" data-arg="${x.id}" aria-pressed="${on}" title="${esc(x.nome)}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(x.id)}"></span>${sig(x.id)}</button>`;
+            return `<button data-act="merc" data-arg="${x.id}" aria-pressed="${on}" title="${esc(comEstado(x.nome))}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(x.id)}"></span>${sig(x.id)}</button>`;
         }).join('')}
     </div>
     ${Object.keys(it.m).length > 1 ? '<p class="text-xs text-slate-500 -mt-2 px-1">Toque nas praças para comparar no gráfico.</p>' : ''}`;
@@ -445,7 +446,7 @@ function renderDetalhe() {
     const mn = Math.min(...vals), mx = Math.max(...vals), md = vals.reduce((s, v) => s + v, 0) / vals.length;
     const fav = favoritos.includes(it.k);
     const detalhe = it.d.replace(/\bLonga Vida\b/g, 'LV');
-    const sub = [merc.nome, it.e !== 'kg' ? it.e : ''].filter(Boolean).join(' · ');
+    const sub = [comEstado(merc.nome), it.e !== 'kg' ? it.e : ''].filter(Boolean).join(' · ');
     const box = 'bg-mata-900 border border-mata-800 rounded-2xl p-4';
     const fr = frescor(it, mid);
 
