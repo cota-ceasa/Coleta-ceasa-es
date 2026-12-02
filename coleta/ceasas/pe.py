@@ -126,14 +126,14 @@ def embalagem_pe(und, tipo=""):
         return "UN"
     if re.match(r"(MOL|MOLHO|MACO|MC)\b", e):
         return "MOLHO"
-    m = re.fullmatch(r"([A-Z]+ )?" + N + r"(?: (KG|DZ|UNID|UND|UN|LTS?|ESPIGAS)\b.*)?", e)
+    m = re.fullmatch(r"([A-Z]+ )?" + N + r"(?: (KG|DZ|UNID|UND|UN|LTS?|L|UNI|ESPIGAS)\b.*)?", e)
     if m:
         pref = EMB.get((m.group(1) or "").strip(), "SC" if m.group(3) == "ESPIGAS" else "CX")
         n, u2 = m.group(2), m.group(3) or "KG"
         if u2 == "DZ":
             return f"CX {n} DZ"
         if u2 != "KG":
-            return f"{pref} {n} UNID"
+            return f"{'PCT' if pref == 'FRD' else pref} {n} UNID"   # fardo de unidades = pacote
         return f"{pref} {n} KG"
     return e
 

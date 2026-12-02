@@ -43,6 +43,11 @@ APELIDOS = {
     "AVES FRANGO": "Frango",
     "OVOS VERNELHO": "Ovos",
     "ARROZ BENEFICIADO": "Arroz",
+    "LINGUICA": "Linguiça",
+    "SOLEIL IOGURTE": "Iogurte",
+    "FECULA DE MANDIOCA": "Fécula de Mandioca",
+    "OREGANO": "Orégano",
+    "PAINCO": "Painço",
     "MAMAO COMUM": "Mamão Formosa",
     "CAJA UMBU": "Cajá",
     "MACA NACIONAL": "Maçã",
@@ -72,8 +77,11 @@ def linhas_do_pdf(dados, grupo=""):
                 d = re.search(r"(?:Emiss[aã]o:?|DI[AÁ]RIO DE)\s*(\d{2}/\d{2}/\d{4})", t, re.I)
                 e = re.search(r"ENTREPOSTO\s+DE\s+([^\n]+)", t) or re.search(r"^(TIANGU[AÁ]|CARIRI|BARBALHA|MARACANA[UÚ])\s*$", t, re.M | re.I)
                 out.append((1, 0, "pdf", ["#DATA", d.group(1) if d else "", _norm(e.group(1)) if e else "", grupo]))
-            chave = lambda w: re.sub(r"[^A-Z]", "", _norm(w["text"]))
-            cab = {chave(w): w for w in ws if chave(w) in ("UND", "SIT", "MIN", "MC", "MAX", "PROCEDENCIA")}
+            chave = lambda w: re.sub(r"[^A-Z0-9]", "", _norm(w["text"]))   # 'SIT.' -> 'SIT'; '30UND' não é cabeçalho
+            cab = {}
+            for w in sorted(ws, key=lambda w: w["top"]):
+                if chave(w) in ("UND", "SIT", "MIN", "MC", "MAX", "PROCEDENCIA") and chave(w) not in cab:
+                    cab[chave(w)] = w
             if {"UND", "MIN", "MC"} <= set(cab):
                 cols = {k: w["x0"] for k, w in cab.items()}
                 topo = max(w["bottom"] for w in cab.values())
@@ -127,12 +135,22 @@ def linhas_do_pdf(dados, grupo=""):
                     if acima:
                         topo_c = max(w["top"] for w in acima)
                         cab_f = "~" + " ".join(w["text"] for w in sorted(acima, key=lambda w: w["x0"]) if abs(w["top"] - topo_c) < 3)
-                if f and not cab_f and faixas and f == faixas[0] and npag > 1:
+                primeira = (f == faixas[0]) if f and faixas else (not faixas or a < faixas[0][0])
+                if not cab_f and primeira and npag > 1 and ult_cab:
                     cab_f = "~" + ult_cab.lstrip("~")   # faixa que continua da página anterior (marcada com ~)
                 if cab_f:
                     ult_cab = cab_f
-                out.append((npag, len(out), "pdf", [grupo, cab_f, col(0, xu), col(xu, xs), col(xs, xn),
+                desc, und = col(0, xu), col(xu, xs)
+                m = re.search(r"\s+((?:CX|FRD|SC|BAND|PCT|PAC|LATA|FD)\.?(?:\s*\d+\s*(?:UND|UN|KG))?)$", desc, re.I)
+                if m:   # embalagem que começou antes da coluna UND ('CRISTAL FRD.' | '10KG')
+                    desc, und = desc[:m.start()], f"{m.group(1)} {und}".strip()
+                out.append((npag, len(out), "pdf", [grupo, cab_f, desc, und, col(xs, xn),
                                                     *(nums + ["", "", ""])[:3], col(xp, 9999)]))
+            # nome de produto no pé da página (sem preço embaixo): vale para o topo da página seguinte
+            resto = [w for ws_ in soltos.values() for w in ws_ if not ancoras or w["top"] > max(ancoras) + 3]
+            if resto:
+                y = max(w["top"] for w in resto)
+                ult_cab = " ".join(w["text"] for w in sorted(resto, key=lambda w: w["x0"]) if abs(w["top"] - y) < 3)
     return out
 
 
@@ -211,6 +229,8 @@ class ColetorCE(ColetorBA):
                 continue
             emprestado = cab.startswith("~")
             nc, nv = _norm(cab.lstrip("~")), _norm(var)
+            if re.sub(r"[^A-Z ]", " ", nc).split()[:1] == ["PEIXE"] and nv:
+                nc = ""   # 'PEIXE D'AGUA DOCE' + 'TILÁPIA': o nome é a variedade
             if nc and nv and nv != nc:
                 prod = lambda t: produto_detalhe(t, APELIDOS)[0]
                 from ..gerar_dados import grupo_de
