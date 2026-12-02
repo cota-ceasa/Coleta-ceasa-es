@@ -21,6 +21,10 @@ from ..padronizar import cotacao, numero, produto_detalhe, sem_acento
 from .base import Coletor, parse_data
 
 URL = os.environ.get("CEASA_BA_URL", "https://www.ba.gov.br/sde/boletim-informativo-ceasa-periodo-eleitoral")
+# histórico (antes do período eleitoral): lista paginada da SDE (?page=0,1,2...) com links para as
+# publicações "Boletim de Preços Ceasa dd/mm/aaaa" (/sde/publicacoes/<id>/<nome>), cada uma com o PDF
+URLS_HIST = [u for u in os.environ.get("CEASA_BA_HIST", "https://www.ba.gov.br/sde/boletim-informativo-ceasa").split()]
+MAX_PAGINAS = 80
 # grafias do boletim da BA que diferem do nome padrão (o resto casa sozinho)
 APELIDOS = {
     "LARANJA BAHIA": "Laranja Baía",
@@ -114,6 +118,36 @@ class ColetorBA(Coletor):
         out = links_do_html(self._abrir(page), URL)
         if not out:
             raise RuntimeError("nenhum link de boletim na página (o site mudou? rode --discover BA)")
+        if self.id == "BA":
+            por_data = dict(out)
+            for d, u in self.historico(page):
+                por_data.setdefault(d, u)   # o link da página atual tem preferência
+            out = sorted(por_data.items())
+        return out
+
+    def historico(self, page):
+        """Percorre a lista paginada do histórico até acabar (ou passar da data de início)."""
+        ini = getattr(self, "inicio", None)
+        out = []
+        for base in URLS_HIST:
+            vistos = set()
+            for n in range(MAX_PAGINAS):
+                url = base + (f"{'&' if '?' in base else '?'}page={n}" if n else "")
+                try:
+                    links = links_do_html(self._abrir(page, url, tentativas=2), base)
+                except Exception as e:  # noqa: BLE001 (histórico é extra: não impede o boletim do dia)
+                    print(f"[BA] histórico: {url} não abriu ({str(e)[:120]})")
+                    break
+                novos = [(d, u) for d, u in links if u not in vistos]
+                if not novos:
+                    break
+                vistos.update(u for _d, u in novos)
+                out += novos
+                if ini and min(d for d, _u in novos) < ini:
+                    break   # páginas seguintes são mais antigas que o período pedido
+            if vistos:
+                ds = sorted(d for d, _u in out)
+                print(f"[BA] histórico {base}: {len(vistos)} boletins ({ds[0]} a {ds[-1]}), {n + 1} página(s)")
         return out
 
     def capturar(self, page, ref):
@@ -178,6 +212,19 @@ class ColetorBA(Coletor):
             page.screenshot(path=str(pasta / "pagina.png"), full_page=True)
         datas = links_do_html(html, URL)
         print(f"{len(datas)} boletins na página. Mais antigos/mais novos:", datas[:3], "...", datas[-3:])
+        if self.id == "BA":
+            self.inicio = None
+            h = sorted(self.historico(page))
+            print(f"histórico: {len(h)} boletins. Mais antigos/mais novos:", h[:3], "...", h[-3:])
+            try:
+                (pasta / "historico.html").write_text(self._abrir(page, URLS_HIST[0]), encoding="utf-8")
+            except Exception:  # noqa: BLE001
+                pass
+            for d, u in (h[:1] + h[len(h) // 2:len(h) // 2 + 1]) if h else []:
+                r = self.capturar(page, u)
+                cots = self.normalizar(r[2], d) if r else None
+                print(f"   teste {d} {u}: " + (f"{len(cots)} cotações, {sum(c['conferencia'] == 'validado' for c in cots)} validadas"
+                                              if cots else "sem PDF/linhas"))
         print(f"Salvei {pasta}/pagina_inicial.html e pagina.png")
 
 
