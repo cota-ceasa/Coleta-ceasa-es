@@ -126,28 +126,43 @@ class ColetorBA(Coletor):
         return out
 
     def historico(self, page):
-        """Percorre a lista paginada do histórico até acabar (ou passar da data de início)."""
+        """Percorre a lista paginada do histórico até acabar (ou passar da data de início).
+        Link sem data no texto/endereço: abre a publicação e usa a data do PDF."""
         ini = getattr(self, "inicio", None)
-        out = []
+        out, sem_data = [], []
         for base in URLS_HIST:
-            vistos = set()
+            vistos, n = set(), 0
             for n in range(MAX_PAGINAS):
                 url = base + (f"{'&' if '?' in base else '?'}page={n}" if n else "")
                 try:
-                    links = links_do_html(self._abrir(page, url, tentativas=2), base)
+                    html = self._abrir(page, url, tentativas=2)
                 except Exception as e:  # noqa: BLE001 (histórico é extra: não impede o boletim do dia)
                     print(f"[BA] histórico: {url} não abriu ({str(e)[:120]})")
                     break
-                novos = [(d, u) for d, u in links if u not in vistos]
-                if not novos:
+                itens = [(d, u) for d, u in links_boletim(html, base) if u not in vistos]
+                if not itens:
                     break
-                vistos.update(u for _d, u in novos)
-                out += novos
-                if ini and min(d for d, _u in novos) < ini:
+                vistos.update(u for _d, u in itens)
+                out += [(d, u) for d, u in itens if d]
+                sem_data += [u for d, u in itens if not d]
+                ds = [d for d, _u in itens if d]
+                if ini and ds and max(ds) < ini:
                     break   # páginas seguintes são mais antigas que o período pedido
-            if vistos:
-                ds = sorted(d for d, _u in out)
-                print(f"[BA] histórico {base}: {len(vistos)} boletins ({ds[0]} a {ds[-1]}), {n + 1} página(s)")
+            print(f"[BA] histórico {base}: {len(vistos)} links em {n + 1} página(s); {len(sem_data)} sem data no título")
+        for u in sem_data[:300]:
+            try:
+                html = self._abrir(page, u, tentativas=2)
+            except Exception:  # noqa: BLE001
+                continue
+            pdfs = re.findall(r'href="([^"]+\.pdf)"', html, re.I)
+            d = data_do_arquivo(urljoin(u, unescape(pdfs[0]))) if pdfs else None
+            t = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)
+            d = d or (parse_data(re.sub(r"<[^>]+>", " ", t.group(1))) if t else None)
+            if d:
+                out.append((d, u))
+        if out:
+            ds = sorted(d for d, _u in out)
+            print(f"[BA] histórico: {len(out)} boletins com data ({ds[0]} a {ds[-1]})")
         return out
 
     def capturar(self, page, ref):
@@ -247,6 +262,27 @@ def links_do_html(html, base):
             vistas.add(url)
             out.append((d, url))
     return out
+
+
+def links_boletim(html, base):
+    """Todos os links de boletim da lista (com ou sem data) -> [(date|None, url)]."""
+    out = []
+    for href, texto in re.findall(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
+        texto = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", texto))).strip()
+        if not re.search(r"boletim|pre[çc]os?", texto, re.I) or not re.search(r"ceasa", texto, re.I):
+            continue
+        url = urljoin(base, unescape(href))
+        if not re.match(r"https?://[^/]*ba\.gov\.br/", url) or "?page=" in url:
+            continue
+        m = re.search(r"(\d{2})-?(\d{2})-?(20\d{2})/?$", url)   # '...-27-04-2020' / '...-07072025'
+        d = data_do_arquivo(url) or parse_data(texto)
+        if not d and m:
+            try:
+                d = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            except ValueError:
+                d = None
+        out.append((d, url))
+    return list(dict.fromkeys(out))
 
 
 def data_do_arquivo(url):
