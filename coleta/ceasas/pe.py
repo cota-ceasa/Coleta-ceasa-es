@@ -197,13 +197,13 @@ class ColetorPE(ColetorBA):
             mostrada, titulo, cels = linhas_html(h, slug)
             unidades |= {c[2] for c in cels}
             print(f"\n[PE] {slug} ({titulo}): data {mostrada}, {len(cels)} linhas")
-            for c in cels[:5]:
-                print("    ", c)
+            for c in cels:
+                print("    ROW", json.dumps(c[1:], ensure_ascii=False))
             d = parse_data(mostrada)
             if d and cels:
                 cots = self.normalizar([(1, i, "html", c) for i, c in enumerate(cels)], d)
-                for c in cots[:5]:
-                    print("     ->", c)
+                for c in cots:
+                    print("     ->", c["conferencia"][:3], c["produto"], "|", c["detalhe"], "|", c["embalagem"], c["comum"])
         print("\n[PE] unidades:", {u: embalagem_pe(u) for u in sorted(unidades)})
         selects = re.findall(r"<select[^>]*>.*?</select>", html, re.S)
         print("[PE] selects na página principal:", [_txt(s)[:200] for s in selects])
