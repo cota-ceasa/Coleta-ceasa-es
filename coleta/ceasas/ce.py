@@ -35,6 +35,14 @@ APELIDOS = {
     **APELIDOS_PE,
     "JATOBA": "Jatobá",
     "LARANJA LIMA PERSIA": "Lima da Pérsia",
+    "ABOBARA": "Abóbora",
+    "CARNE FRESCA BOVINO": "Carne Bovina",
+    "CARNE FRESCA CAPRINO": "Carne Caprina/Ovina",
+    "CARNE FRESCA OVINO": "Carne Caprina/Ovina",
+    "CARNE FRESCA SUINA": "Carne Suína",
+    "AVES FRANGO": "Frango",
+    "OVOS VERNELHO": "Ovos",
+    "ARROZ BENEFICIADO": "Arroz",
     "MAMAO COMUM": "Mamão Formosa",
     "CAJA UMBU": "Cajá",
     "MACA NACIONAL": "Maçã",
@@ -42,7 +50,6 @@ APELIDOS = {
     "PERA IMP": "Pêra",
 }
 NUMBR = re.compile(r"^\d{1,3}(?:\.\d{3})*,\d{2}$")
-SITS = {"EST", "FIR", "FRA", "AUS"}
 _CACHE = {}
 
 
@@ -62,18 +69,21 @@ def linhas_do_pdf(dados, grupo=""):
             ws = pg.extract_words()
             if npag == 1:
                 t = pg.extract_text() or ""
-                d = re.search(r"Emiss[aã]o:?\s*(\d{2}/\d{2}/\d{4})", t)
-                e = re.search(r"ENTREPOSTO\s+DE\s+([^\n]+)", t)
+                d = re.search(r"(?:Emiss[aã]o:?|DI[AÁ]RIO DE)\s*(\d{2}/\d{2}/\d{4})", t, re.I)
+                e = re.search(r"ENTREPOSTO\s+DE\s+([^\n]+)", t) or re.search(r"^(TIANGU[AÁ]|CARIRI|BARBALHA|MARACANA[UÚ])\s*$", t, re.M | re.I)
                 out.append((1, 0, "pdf", ["#DATA", d.group(1) if d else "", _norm(e.group(1)) if e else "", grupo]))
-            cab = {_norm(w["text"]): w for w in ws if _norm(w["text"]) in ("UND", "SIT", "MIN", "MC", "MAX", "PROCEDENCIA")}
-            if {"UND", "SIT", "MIN"} <= set(cab):
+            chave = lambda w: re.sub(r"[^A-Z]", "", _norm(w["text"]))
+            cab = {chave(w): w for w in ws if chave(w) in ("UND", "SIT", "MIN", "MC", "MAX", "PROCEDENCIA")}
+            if {"UND", "MIN", "MC"} <= set(cab):
                 cols = {k: w["x0"] for k, w in cab.items()}
                 topo = max(w["bottom"] for w in cab.values())
             elif cols is None:
                 continue
             else:
                 topo = 0
-            xu, xs, xn = cols["UND"] - 12, cols["SIT"] - 4, cols["MIN"] - 10
+            xn = cols["MIN"] - 10
+            xu, xs = cols["UND"] - 12, cols.get("SIT", xn + 4) - 4   # carnes/cereais não têm SIT
+            xm0, xm1 = cols["MC"] - 12, cols.get("MAX", cols["MC"] + 45) - 8
             xp = cols.get("PROCEDENCIA", 465) - 15
             corpo = [w for w in ws if w["top"] > topo + 1]
             # faixas (uma por produto): entre as linhas horizontais que cruzam a tabela
@@ -84,10 +94,11 @@ def linhas_do_pdf(dados, grupo=""):
             if ys and fim > ys[-1] + 2:
                 ys.append(fim)   # última faixa da página (sem linha embaixo)
             faixas = list(zip(ys, ys[1:]))
-            ancoras = []   # linhas de preço: tem situação (EST/FIR/FRA/AUS) na coluna SIT
+            ancoras = []   # linhas de preço: número (ou '...') na coluna MC
             for w in sorted(corpo, key=lambda w: w["top"]):
-                if xs <= w["x0"] < xn and _norm(w["text"]) in SITS:
-                    ancoras.append(w["top"])
+                if xm0 <= w["x0"] < xm1 and (NUMBR.match(w["text"]) or re.fullmatch(r"\.{2,}", w["text"])):
+                    if not ancoras or abs(w["top"] - ancoras[-1]) > 3:
+                        ancoras.append(w["top"])
 
             def faixa_de(y):
                 for a, b in faixas:
@@ -111,6 +122,11 @@ def linhas_do_pdf(dados, grupo=""):
                 nums = [w["text"] for w in sorted(g, key=lambda w: w["x0"]) if xn <= w["x0"] < xp]
                 f = faixa_de(a)
                 cab_f = " ".join(w["text"] for w in sorted(soltos.get(f, []), key=lambda w: (w["top"], w["x0"]))) if f else ""
+                if not faixas and soltos.get(None):   # tabela sem linhas: cabeçalho = último texto sem preço acima
+                    acima = [w for w in soltos[None] if w["top"] < a - 3]
+                    if acima:
+                        topo_c = max(w["top"] for w in acima)
+                        cab_f = "~" + " ".join(w["text"] for w in sorted(acima, key=lambda w: w["x0"]) if abs(w["top"] - topo_c) < 3)
                 if f and not cab_f and faixas and f == faixas[0] and npag > 1:
                     cab_f = "~" + ult_cab.lstrip("~")   # faixa que continua da página anterior (marcada com ~)
                 if cab_f:
@@ -197,7 +213,8 @@ class ColetorCE(ColetorBA):
             nc, nv = _norm(cab.lstrip("~")), _norm(var)
             if nc and nv and nv != nc:
                 prod = lambda t: produto_detalhe(t, APELIDOS)[0]
-                if emprestado and prod(nv) and prod(f"{nc} {nv}") == prod(nc):
+                from ..gerar_dados import grupo_de
+                if emprestado and prod(nv) and grupo_de(prod(nv)) != "flores" and prod(f"{nc} {nv}") == prod(nc):
                     desc = nv   # página nova começando com outro produto ('LIMÃO TAITI')
                 else:
                     desc = f"{nc} {nv}"   # 'BANANA' + 'MAÇA', 'COCO' + 'SECO GRANDE'
@@ -206,7 +223,8 @@ class ColetorCE(ColetorBA):
             if "IMPORT" in _norm(proc) and "IMPORT" not in desc:
                 desc += " IMPORTADO"
             ok_data = datas_pdf <= {data}
-            emb = "UN" if _norm(und) in ("UMA", "UM", "UNIDADE") else embalagem_pe(und)
+            u = re.sub(r"\bBAND\b\.?", "BANDEJA", _norm(und)).replace(" C/", " ")
+            emb = "UN" if u in ("UMA", "UM", "UNIDADE", "PE") else "KG" if u == "KS" else embalagem_pe(u)
             c = cotacao(desc, emb, mn, com, mx, SITUACAO_PE.get(s[:3], ""), apelidos=APELIDOS,
                         data_ok=ok_data)
             if c:
