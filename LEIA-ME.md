@@ -39,11 +39,10 @@ coleta/schema.sql        tabelas (criadas sozinhas)
 
 ## Carga do histórico
 
-Com a variável do repositório `CARGA_INICIO` (Settings → Secrets and variables → Actions → Variables,
-ex.: `2020-01-01`), toda execução da coleta, depois dos boletins recentes de todas as praças, usa o
-tempo que sobrar para baixar boletins antigos (até `CARGA_MAX`, padrão 30, por praça). O log mostra
-`[histórico]` e quantos faltam. Quando todas as praças mostrarem "nada a coletar" no histórico, apague
-a variável. A CEASA-CE não tem histórico no site (só o boletim do dia).
+Toda execução da coleta, depois dos boletins recentes de todas as praças, usa o
+tempo que sobrar para baixar boletins antigos desde 2020-01-01 (até `CARGA_MAX`, padrão 30, por praça). O log mostra `[histórico]` e
+quantos faltam. Para parar (ou mudar o início), crie a variável do repositório `CARGA_INICIO`
+(Settings → Secrets and variables → Actions → Variables) com o valor `parar` (ou outra data). A CEASA-CE não tem histórico no site (só o boletim do dia).
 
 ## Como funciona a conferência
 
