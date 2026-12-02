@@ -307,7 +307,7 @@ function criarCardMulti(item, ids, comLocal) {
         return `<div class="bg-mata-950 border border-mata-800 rounded-lg px-2 py-1.5 min-w-0 ${fr.velho ? 'opacity-60' : ''}">
             ${comLocal
                 ? etiquetaCidade(id) + (data ? `<span class="block -ml-1 leading-tight">${data}</span>` : '')
-                : `<span class="text-[11px] font-bold text-slate-300 flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full shrink-0" style="background:${corMercado(id)}"></span>${esc(sig(id))}${data}</span>`}
+                : `<span class="text-[11px] font-bold text-slate-300 flex items-center gap-1 whitespace-nowrap min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:${corMercado(id)}"></span><span class="truncate">${esc(sig(id))}</span>${data}</span>`}
             <span class="block text-[15px] font-bold whitespace-nowrap leading-tight mt-0.5 ${fr.velho ? 'text-slate-500' : 'text-verde-claro'}">R$ ${preco(c.com)}</span>${varMini(vp)}
         </div>`;
     }).join('');

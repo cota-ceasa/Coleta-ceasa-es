@@ -195,7 +195,7 @@ function renderComparar() {
         ${c.sim ? `<div class="flex items-start gap-2 rounded-xl border border-ouro/40 bg-ouro/10 px-3 py-2.5 text-xs text-slate-200 leading-snug" role="note">
             <i class="fa-solid fa-circle-info text-ouro mt-0.5"></i>
             <div class="flex-1"><p><b>Produtos semelhantes.</b> ${sig(c.sim.origem)}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
-            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-9 shrink-0">${sig(id)}</b>
+            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-28 shrink-0 truncate">${sig(id)}</b>
                 <select data-comp-tipo="${id}" class="flex-1 min-w-0 bg-mata-900 border border-mata-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-ouro">
                     ${c.sim.grupos[id].map(x => { const v = precoRecente(x, id); return `<option value="${esc(x.k)}"${x === c.sim.escolha[id] ? ' selected' : ''}>${esc(nomeTipo(x))}${v ? ` · R$ ${preco(v)}` : ''}</option>`; }).join('')}
                 </select></label>`).join('')}</div></div>

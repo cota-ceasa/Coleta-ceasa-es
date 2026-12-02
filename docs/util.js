@@ -6,12 +6,13 @@ const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const preco = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const R$ = (v) => 'R$ ' + preco(v);
 
-// Sigla de cada praça na tela: abreviação da CIDADE (o id interno, usado no banco e nas
-// preferências salvas, não muda). Praça nova sem sigla aqui aparece com o próprio id.
+// Nome de cada praça na tela: a CIDADE por extenso (o id interno, usado no banco e nas
+// preferências salvas, não muda). Praça nova sem nome aqui aparece com o próprio id.
 const SIGLA = {
-    ES: 'VIT', SP: 'SP', RJ: 'RIO', BA: 'SSA', RS: 'POA', SC: 'SJ', PE: 'REC',
-    BH: 'BH', JF: 'JF', UDI: 'UDI', CAR: 'CAR', GV: 'GV', BAR: 'BAR', UBA: 'UBA',
-    CWB: 'CWB', MGA: 'MGA', LDA: 'LDA', FOZ: 'FOZ', CVL: 'CAS'
+    ES: 'Vitória', SP: 'São Paulo', RJ: 'Rio de Janeiro', BA: 'Salvador', RS: 'Porto Alegre', SC: 'São José',
+    PE: 'Recife', BH: 'Belo Horizonte', JF: 'Juiz de Fora', UDI: 'Uberlândia', CAR: 'Caratinga',
+    GV: 'Gov. Valadares', BAR: 'Barbacena', UBA: 'Uberaba',
+    CWB: 'Curitiba', MGA: 'Maringá', LDA: 'Londrina', FOZ: 'Foz do Iguaçu', CVL: 'Cascavel'
 };
 const sig = (id) => SIGLA[id] || id;
 
