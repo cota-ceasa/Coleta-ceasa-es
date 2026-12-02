@@ -177,12 +177,12 @@ class ColetorPE(ColetorBA):
         return _CACHE["g"]
 
     def datas(self, page):
-        """O site aceita qualquer data no formulário: tenta todo dia útil (seg a sáb) do período."""
+        """O site aceita qualquer data no formulário: tenta todo dia útil (seg a sex; sábado não tem boletim)."""
         hoje = dt.date.today()
         ini = getattr(self, "inicio", None) or hoje - dt.timedelta(days=30)
         self._grupos(page)
         n = (hoje - ini).days
-        return [(d, d) for d in (ini + dt.timedelta(days=i) for i in range(n + 1)) if d.weekday() < 6]
+        return [(d, d) for d in (ini + dt.timedelta(days=i) for i in range(n + 1)) if d.weekday() < 5]
 
     def capturar(self, page, ref):
         data_txt = ref.strftime("%d/%m/%Y")

@@ -153,6 +153,10 @@ def main():
     ap.add_argument("--limite-min", type=float, default=float(os.environ.get("LIMITE_MIN") or 0),
                     help="para de baixar após N minutos (deixa folga p/ normalizar e publicar antes\n"
                          "do timeout do job). 0 = sem limite")
+    ap.add_argument("--historico", default=os.environ.get("CARGA_INICIO") or None, metavar="AAAA-MM-DD",
+                    help="depois da coleta normal, baixa também boletins antigos desde esta data")
+    ap.add_argument("--max-historico", type=int, default=int(os.environ.get("CARGA_MAX") or 30),
+                    help="máx. boletins antigos por praça em cada execução")
     ap.add_argument("--rebaixar", action="store_true", help="baixa de novo os boletins do período, mesmo os já coletados")
     ap.add_argument("--headed", action="store_true", help="mostra o navegador (uso local)")
     a = ap.parse_args()
@@ -212,6 +216,22 @@ def main():
                 print(f"[{c.id}] FALHOU: {e}")
             finally:
                 ctx.close()
+        # carga do histórico: depois que todas as praças pegaram os boletins recentes, usa o tempo que
+        # sobrar para baixar os antigos (do mais antigo para o mais novo), algumas dezenas por praça
+        hist = dt.date.fromisoformat(a.historico) if a.historico else None
+        if hist and hist < inicio and not a.renormalizar:
+            log(f"[histórico] carga desde {hist}: até {a.max_historico} boletins por praça nesta execução")
+            for c in alvo:
+                if prazo and dt.datetime.now(BRT) >= prazo:
+                    log("[histórico] sem tempo nesta execução; continua na próxima")
+                    break
+                ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))
+                try:
+                    coletar(c, ctx.new_page(), conn, hist, inicio - dt.timedelta(days=1), a.max_historico, prazo)
+                except Exception as e:  # noqa: BLE001  (histórico é extra: não conta como falha)
+                    print(f"[{c.id}] histórico FALHOU: {e}")
+                finally:
+                    ctx.close()
         browser.close()
 
     for c in alvo:
