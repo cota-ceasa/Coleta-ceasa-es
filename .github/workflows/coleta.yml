@@ -29,7 +29,7 @@ on:
         required: false
         default: ""
       max:
-        description: "Máximo de boletins novos POR CEASA nesta execução (são 10 praças: use 40 ao carregar histórico)"
+        description: "Máximo de boletins novos POR CEASA nesta execução (são 13 praças: use 40 ao carregar histórico)"
         required: false
         default: "60"
       limite_min:

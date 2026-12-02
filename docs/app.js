@@ -79,7 +79,7 @@ const REGIOES = [
 ];
 // capital de cada UF (e nomes pelos quais a CEASA da capital aparece)
 const CAPITAIS = {
-    AC: ['Rio Branco'], AL: ['Maceió'], AM: ['Manaus'], AP: ['Macapá'], BA: ['Salvador'], CE: ['Fortaleza'],
+    AC: ['Rio Branco'], AL: ['Maceió'], AM: ['Manaus'], AP: ['Macapá'], BA: ['Salvador'], CE: ['Fortaleza', 'Maracanaú'],
     DF: ['Brasília'], ES: ['Vitória'], GO: ['Goiânia'], MA: ['São Luís'], MG: ['Belo Horizonte', 'Grande BH'],
     MS: ['Campo Grande'], MT: ['Cuiabá'], PA: ['Belém'], PB: ['João Pessoa'], PE: ['Recife'], PI: ['Teresina'],
     PR: ['Curitiba'], RJ: ['Rio de Janeiro'], RN: ['Natal'], RO: ['Porto Velho'], RR: ['Boa Vista'],

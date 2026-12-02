@@ -10,7 +10,7 @@ const R$ = (v) => 'R$ ' + preco(v);
 // preferências salvas, não muda). Praça nova sem nome aqui aparece com o próprio id.
 const SIGLA = {
     ES: 'Vitória', SP: 'São Paulo', RJ: 'Rio de Janeiro', BA: 'Salvador', RS: 'Porto Alegre', SC: 'São José',
-    PE: 'Recife', BH: 'Belo Horizonte', JF: 'Juiz de Fora', UDI: 'Uberlândia', CAR: 'Caratinga',
+    PE: 'Recife', CE: 'Maracanaú', CRI: 'Cariri', TIA: 'Tianguá', BH: 'Belo Horizonte', JF: 'Juiz de Fora', UDI: 'Uberlândia', CAR: 'Caratinga',
     GV: 'Gov. Valadares', BAR: 'Barbacena', UBA: 'Uberaba',
     CWB: 'Curitiba', MGA: 'Maringá', LDA: 'Londrina', FOZ: 'Foz do Iguaçu', CVL: 'Cascavel'
 };
