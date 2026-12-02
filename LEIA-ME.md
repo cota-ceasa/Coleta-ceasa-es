@@ -37,6 +37,14 @@ coleta/schema.sql        tabelas (criadas sozinhas)
 3. Depois disso o agendamento (todo dia, a cada 30 min das 05:00 às 12:00) busca só os boletins novos.
    O app é republicado a cada execução.
 
+## Carga do histórico
+
+Com a variável do repositório `CARGA_INICIO` (Settings → Secrets and variables → Actions → Variables,
+ex.: `2020-01-01`), toda execução da coleta, depois dos boletins recentes de todas as praças, usa o
+tempo que sobrar para baixar boletins antigos (até `CARGA_MAX`, padrão 30, por praça). O log mostra
+`[histórico]` e quantos faltam. Quando todas as praças mostrarem "nada a coletar" no histórico, apague
+a variável. A CEASA-CE não tem histórico no site (só o boletim do dia).
+
 ## Como funciona a conferência
 
 - Linhas com número ou embalagem inválidos, mín > comum > máx, ou data do boletim diferente da

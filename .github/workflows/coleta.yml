@@ -127,6 +127,9 @@ jobs:
           MAXIMO: ${{ inputs.max }}
           RENORMALIZAR: ${{ inputs.renormalizar }}
           REBAIXAR: ${{ inputs.rebaixar }}
+          # carga do histórico em todas as execuções (variáveis do repositório; apague CARGA_INICIO para parar)
+          CARGA_INICIO: ${{ vars.CARGA_INICIO }}
+          CARGA_MAX: ${{ vars.CARGA_MAX }}
           PERFIL: ${{ inputs.perfil }}
           CEASAS: ${{ inputs.ceasas }}
         run: |
