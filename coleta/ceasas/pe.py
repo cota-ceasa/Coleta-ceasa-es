@@ -177,6 +177,11 @@ class ColetorPE(ColetorBA):
             page.wait_for_timeout(500)
         if len(linhas) == 1:
             return None
+        com_linhas = sum(1 for g in bruto.values() if g["linhas"])
+        if ref >= dt.date.today() - dt.timedelta(days=1) and com_linhas < 4:
+            # site ainda publicando o dia (só alguns grupos): fica 'sem boletim' e é tentado de novo
+            print(f"[PE] {ref}: só {com_linhas} grupos publicados até agora; tenta de novo depois")
+            return None
         return json.dumps(bruto, ensure_ascii=False).encode("utf-8"), "json", linhas
 
     def normalizar(self, linhas, data):
