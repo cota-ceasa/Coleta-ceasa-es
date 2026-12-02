@@ -6,7 +6,8 @@ Páginas:
 Colunas: Produto | Und. | Proced. | Tipo | Pr.Min. | Pr.M.Com. | Pr.Máx. | Sit.Merc. (Est/Fir/Fra/Aus)
 Dia sem cotação: "Nenhum produto encontrado para esta cotação". O campo de data da página diz qual dia
 foi mostrado; se for outro dia, o grupo é ignorado naquela data.
-Todos os grupos entram (frutas, hortaliças, carnes e laticínios etc.); 'Aus' (ausente, preço 0) fica de fora.
+Todos os 7 grupos entram (aves e ovos, carnes e laticínios, cereais e diversos, flores, frutas, hortaliças,
+pescados). Linha sem preço (R$ 0,00 / 'Aus') fica de fora. O site só tem a praça de Recife.
 Se o site mudar, rode:  python -m coleta.run --discover PE
 """
 import datetime as dt
@@ -16,27 +17,43 @@ import re
 from html import unescape
 from urllib.parse import urljoin
 
-from ..padronizar import cotacao, nome_novo, produto_detalhe, sem_acento
+from ..padronizar import cotacao, nome_novo, numero, produto_detalhe, sem_acento
 from .ba import ColetorBA
 from .base import parse_data
 
 URL = os.environ.get("CEASA_PE_URL", "https://www.ceasape.org.br/cotacao")
 # usados só se a página principal não listar os grupos
-GRUPOS_PADRAO = ("frutas", "hortalicas", "carnes-e-laticinios")
+GRUPOS_PADRAO = ("aves-e-ovos", "carnes-e-laticinios", "cereais-e-diversos", "flores", "frutas", "hortalicas",
+                 "pescados")
 APELIDOS = {
     "LIMAO TAITI": "Limão Tahiti",
     "LIMAO TAHITI": "Limão Tahiti",
     "MAMAO HAVAI": "Mamão Havaí",
     "MAMAO HAWAI": "Mamão Havaí",
+    "MAMAO FORMOSA": "Mamão Formosa",
     "LARANJA BAHIA": "Laranja Baía",
     "BATATINHA": "Batata",
     "BATATA INGLESA": "Batata",
     "MARACUJA": "Maracujá Azedo",
     "PIMENTAO": "Pimentão Verde",
+    "BANANA COMPRIDA": "Banana Terra",
+    "SIRIGUELA": "Seriguela",
+    "AIPO": "Salsão",
+    "FEIJAO MACASSAR": "Feijão Fradinho",
+    "FEIJAO CARIOQUINHA": "Feijão Carioca",
+    "MILHO": "Milho Seco",          # 'MILHO VERDE' casa antes (mais palavras)
+    "COCO SECO": "Coco Seco",
+    "COCO VERDE": "Coco Verde",
+    "CAMARAO": "Camarão",
 }
+# erros de digitação do site (texto cru do Produto)
+CORRIGE = {"OVOS VEMELHO": "OVOS VERMELHO", "CARA SO TOME": "CARA SAO TOME"}
+# produto genérico: o nome de verdade está no Tipo (ex.: 'PEIXE DE ÁGUA SALGADA' + 'CORVINA')
+SO_TIPO = ("PEIXE DE AGUA SALGADA",)
 SITUACAO_PE = {"EST": "ME", "FIR": "MFI", "FRA": "MFR"}
-EMB = {"CX": "CX", "CAIXA": "CX", "SC": "SC", "SACO": "SC", "FARDO": "FRD", "FD": "FRD", "PCT": "PCT",
-       "PACOTE": "PCT", "BDJ": "BDJ", "BANDEJA": "BDJ", "ENG": "ENG", "ENGRADADO": "ENG"}
+EMB = {"CX": "CX", "CAIXA": "CX", "LATA": "CX", "SC": "SC", "SACO": "SC", "FARDO": "FRD", "FD": "FRD",
+       "FRD": "FRD", "PCT": "PCT", "PCTE": "PCT", "PAC": "PCT", "PACOTE": "PCT", "BDJ": "BDJ",
+       "BANDEJA": "BDJ", "ENG": "ENG", "ENGRADADO": "ENG"}
 _CACHE = {}
 
 
@@ -48,38 +65,52 @@ def _txt(t):
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", t or ""))).strip()
 
 
-def embalagem_pe(u):
-    """Unidade da CEASA-PE -> forma que emb_info entende.
-    'Kg'->'KG'; '15Kg'->'CX 15 KG' (arroba: preço da embalagem / peso); 'Cx.20Kg'->'CX 20 KG';
-    'Fardo.5 Kg'/'Fardo-5KG'->'FRD 5 KG'; 'Sc.50Kg'->'SC 50 KG'; 'Dz'->'DZ'; 'Cx.30Dz'->'CX 30 DZ';
-    'Und'->'UN'; 'Cento'->'CENTO'; 'Mol'/'Maço'->'MOLHO'."""
-    e = _norm(u).replace("DUZIAS", "DZ").replace("DUZIA", "DZ")
-    e = re.sub(r"[.\-/]", " ", e)
-    e = re.sub(r"(\d)\s*(KG|DZ|UN|UND|UNID)\b", r"\1 \2", e)
+def _limpa_emb(t):
+    """'CX 25-28KG'->'CX 25/28 KG'; 'CX.13A14'->'CX 13/14'; 'PCTE60'->'PCT 60'; 'SACO.5Kg'->'SACO 5 KG'."""
+    e = _norm(t).replace("DUZIAS", "DZ").replace("DUZIA", "DZ")
+    e = re.sub(r"(\d)\s*(?:-|A)\s*(\d)", r"\1/\2", e)   # faixa de peso
+    e = re.sub(r"[.\-]", " ", e)
+    e = re.sub(r"\bC/|\bCOM\b", " ", e)
+    e = re.sub(r"([A-Z])(\d)", r"\1 \2", e)
+    e = re.sub(r"(\d)([A-Z])", r"\1 \2", e)
     e = re.sub(r"\b(KGS?|QUILOS?|KILOS?)\b", "KG", e)
-    e = re.sub(r"\bC\b", " ", e)          # 'Cx c/ 20Kg'
-    e = re.sub(r"([A-Z])(\d)", r"\1 \2", e)   # 'CX12' -> 'CX 12'
-    e = re.sub(r"\s+", " ", e).strip()
-    m = re.match(r"([A-Z]+) (\d+) ?(?:UNID|UND|UN)\b", e)   # 'CX 12 UNID 1L', 'CX 12UNID200GRS'
-    if m:
-        return f"{EMB.get(m.group(1), 'CX')} {m.group(2)} UNID"
-    if e in ("KG",):
-        return "KG"
-    if e in ("DZ",):
-        return "DZ"
+    return re.sub(r"\s+", " ", e).strip()
+
+
+N = r"(\d+(?:,\d+)?(?:/\d+(?:,\d+)?)?)"
+
+
+def embalagem_pe(und, tipo=""):
+    """Unidade da CEASA-PE (+ Tipo, quando a quantidade está lá) -> forma que emb_info entende.
+    'KG'->'KG'; '15 KG'->'CX 15 KG'; 'CX 25-28KG'->'CX 25/28 KG'; 'CX.25a27'->'CX 25/27 KG';
+    'FARDO 5KG'->'FRD 5 KG'; 'SC. 50KG'->'SC 50 KG'; 'CX.30DZ'->'CX 30 DZ'; 'UNID.'->'UN';
+    'CX 12 UNID 1LT'->'CX 12 UNID'; 'CX 20 LTS 900ML'->'CX 20 UNID'; '50 ESPIGAS'->'SC 50 UNID';
+    'MOLHO 0,350 KG'->'MOLHO'; 'PAC'+'5 UNID'->'PCT 5 UNID'; ''+'LATA COM 10 KG'->'CX 10 KG'."""
+    e, t = _limpa_emb(und), _limpa_emb(tipo)
+    if not e:   # unidade vazia: a embalagem vem no Tipo ('C/SAL CX 12 UNID 200GRS')
+        m = re.search(r"\b(CX|LATA|FARDO|SACO|SC|PCT|PACOTE)\b.*", t)
+        e = m.group(0) if m else ""
+    if re.fullmatch(r"(?:\d+ )?(?:PAC|PCTE|PCT|PACOTE)(?: \d+)?", e):   # flores: quantidade no Tipo
+        m = re.search(r"\d+", e)
+        mt = re.fullmatch(N + r" (UNID|UN|KG)", t)
+        if mt:
+            return f"PCT {mt.group(1)} {'KG' if mt.group(2) == 'KG' else 'UNID'}"
+        if m and t in ("UNID", "UN"):
+            return f"PCT {m.group(0)} UNID"
+        return "PCT"
+    if e in ("KG", "DZ", "CENTO"):
+        return e
     if e in ("UN", "UND", "UNID", "UNIDADE"):
         return "UN"
-    if e == "CENTO":
-        return "CENTO"
     if re.match(r"(MOL|MOLHO|MACO|MC)\b", e):
         return "MOLHO"
-    m = re.fullmatch(r"([A-Z]+)?\s*(\d+(?:,\d+)?)\s*(KG|DZ|UN|UND|UNID)?", e)
+    m = re.fullmatch(r"([A-Z]+ )?" + N + r"(?: (KG|DZ|UNID|UND|UN|LTS?|ESPIGAS)\b.*)?", e)
     if m:
-        tipo, n, u2 = m.group(1), m.group(2), m.group(3) or "KG"
-        pref = EMB.get(tipo or "CX", "CX")
+        pref = EMB.get((m.group(1) or "").strip(), "SC" if m.group(3) == "ESPIGAS" else "CX")
+        n, u2 = m.group(2), m.group(3) or "KG"
         if u2 == "DZ":
-            return f"CX {n} DZ" if pref == "CX" else e
-        if u2 in ("UN", "UND", "UNID"):
+            return f"CX {n} DZ"
+        if u2 != "KG":
             return f"{pref} {n} UNID"
         return f"{pref} {n} KG"
     return e
@@ -155,18 +186,31 @@ class ColetorPE(ColetorBA):
             if cel[0] == "#DATA":
                 continue
             _grupo, prod, und, proc, tipo, mn, com, mx, sit = (cel + [""] * 9)[:9]
-            s = _norm(sit)
-            if not prod or s.startswith("AUS"):
-                continue
             num = lambda v: re.sub(r"[^\d.,]", "", v or "")
-            desc = f"{prod} {tipo}".strip()
-            if "IMPORT" in _norm(proc) and "IMPORT" not in _norm(desc):
+            s = _norm(sit)
+            if not prod or s.startswith("AUS") or (numero(num(com)) or 0) <= 0:
+                continue   # ausente / sem preço no dia
+            np_ = _norm(prod)
+            np_ = CORRIGE.get(np_, np_)
+            np_ = re.sub(r"\s*\(\s*(JERIMUM|MACAXEIRA|HAKUSAI)\s*\)", "", np_)   # sinônimo entre parênteses
+            nt = _norm(tipo)
+            if nt in ("-", "KG", "CENTO", "UNID", _norm(und)):
+                nt = ""
+            pw, tw = np_.split(), nt.split()
+            while tw and pw and tw[0] == pw[-1]:   # 'OVOS BRANCO' + 'BRANCO EXTRA' -> 'EXTRA'
+                tw = tw[1:]
+            nt = " ".join(tw)
+            nome = prod if np_ == _norm(prod) else np_.title()
+            if np_ in SO_TIPO and nt:
+                np_, nt, nome = nt, "", tipo
+            desc = f"{np_} {nt}".strip()
+            if "IMPORT" in _norm(proc) and "IMPORT" not in desc:
                 desc += " IMPORTADO"
-            c = cotacao(desc, embalagem_pe(und), num(mn), num(com), num(mx), SITUACAO_PE.get(s[:3], ""),
+            c = cotacao(desc, embalagem_pe(und, tipo), num(mn), num(com), num(mx), SITUACAO_PE.get(s[:3], ""),
                         apelidos=APELIDOS)
             if c:
                 if produto_detalhe(desc, APELIDOS)[0] is None:   # produto novo: nome = Produto, detalhe = Tipo
-                    c["produto"], c["detalhe"] = nome_novo(prod), _norm(tipo)
+                    c["produto"], c["detalhe"] = nome_novo(nome), nt
                 out.append(c)
         vistas = {}
         for c in out:   # mesmo produto/tipo/embalagem com procedências diferentes: a 2ª ganha " (2)"
