@@ -45,11 +45,33 @@ APELIDOS = {
     "COCO SECO": "Coco Seco",
     "COCO VERDE": "Coco Verde",
     "CAMARAO": "Camarão",
+    # carnes e laticínios
+    "FRANGO": "Frango",
+    "BOVINA": "Carne Bovina",
+    "SUINA": "Carne Suína",
+    "CAPRINO OVINO": "Carne Caprina/Ovina",
+    "CHARQUE BOVINA": "Charque",
+    "LEITE INTEGRAL": "Leite",
+    "MANTEIGA COMUM": "Manteiga",
+    "QUEIJO MUSSARELA": "Queijo Mussarela",
+    "OLEO SOJA": "Óleo de Soja",
+    "FARINHA DE TRIGO": "Farinha de Trigo",
+    # flores
+    "ALPINEA": "Alpínia",
+    "BOCA DE LEAO": "Boca-de-leão",
+    "CARINHO DE MAE": "Carinho-de-mãe",
+    "CELSA": "Celósia",
+    "CHUVA DE PRATA": "Chuva-de-prata",
+    "COPO DE LEITE": "Copo-de-leite",
+    "MONSENHOR": "Crisântemo",
+    "HELICONIA": "Helicônia",
+    "CRAVO": "Cravo (flor)",          # nomes com sufixo para não pegar 'cravo-da-índia' / 'castanha-do-pará'
+    "CASTANHA": "Castanha (peixe)",   # de outras praças
 }
 # erros de digitação do site (texto cru do Produto)
 CORRIGE = {"OVOS VEMELHO": "OVOS VERMELHO", "CARA SO TOME": "CARA SAO TOME"}
 # produto genérico: o nome de verdade está no Tipo (ex.: 'PEIXE DE ÁGUA SALGADA' + 'CORVINA')
-SO_TIPO = ("PEIXE DE AGUA SALGADA",)
+SO_TIPO = ("PEIXE DE AGUA SALGADA", "AVES DE GRANJA ABATIDAS", "CARNES FRESCAS")
 SITUACAO_PE = {"EST": "ME", "FIR": "MFI", "FRA": "MFR"}
 EMB = {"CX": "CX", "CAIXA": "CX", "LATA": "CX", "SC": "SC", "SACO": "SC", "FARDO": "FRD", "FD": "FRD",
        "FRD": "FRD", "PCT": "PCT", "PCTE": "PCT", "PAC": "PCT", "PACOTE": "PCT", "BDJ": "BDJ",
@@ -197,7 +219,7 @@ class ColetorPE(ColetorBA):
                 continue   # ausente / sem preço no dia
             np_ = _norm(prod)
             np_ = CORRIGE.get(np_, np_)
-            np_ = re.sub(r"\s*\(\s*(JERIMUM|MACAXEIRA|HAKUSAI)\s*\)", "", np_)   # sinônimo entre parênteses
+            np_ = re.sub(r"\s*\(\s*(JERIMUM|MACAXEIRA|HAKUSAI|CRISNTEMO)\s*\)", "", np_)   # sinônimo entre parênteses
             nt = _norm(tipo)
             if nt in ("-", "KG", "CENTO", "UNID", _norm(und)):
                 nt = ""
@@ -206,6 +228,11 @@ class ColetorPE(ColetorBA):
                 tw = tw[1:]
             nt = " ".join(tw)
             nome = prod if np_ == _norm(prod) else np_.title()
+            if not _norm(und):   # embalagem veio no Tipo ('C/SAL CX 12 UNID 200GRS'): detalhe só o resto
+                nt = "COM SAL" if re.search(r"\bSAL\b", nt) else ""
+            if _grupo == "flores" and re.fullmatch(r"[\d,]+ (UNID|KG|HASTES)", nt):
+                nt = ""   # quantidade do pacote/molho: já está na embalagem
+            nt = re.sub(r"\s*\d+ ?KG$", "", nt)   # 'CAPRINO/OVINO 15KG'
             if np_ in SO_TIPO and nt:
                 np_, nt, nome = nt, "", tipo
             desc = f"{np_} {nt}".strip()

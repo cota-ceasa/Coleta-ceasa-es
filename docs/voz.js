@@ -15,7 +15,8 @@ const UF_NOMES = {
 const GRUPOS_FALA = [
     ['frutas', ['fruta']], ['folhosas', ['folhosa', 'verdura', 'folha']], ['legumes', ['legume']],
     ['raizes', ['raiz', 'tuberculo']], ['temperos', ['tempero', 'erva']], ['ovos_graos', ['grao']],
-    ['pescados', ['pescado', 'peixe']]
+    ['pescados', ['pescado', 'peixe']], ['carnes_laticinios', ['carne', 'laticinio', 'queijo']],
+    ['flores', ['flor']]
 ];
 const TODAS_PRACAS = ['todas as pracas', 'todos os locais', 'todas as cidades', 'todos os lugares', 'todas as ceasas'];
 
