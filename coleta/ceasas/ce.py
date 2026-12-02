@@ -257,6 +257,11 @@ class ColetorCE(ColetorBA):
                 print(f"[{self.id}] {grupo}: não baixou {url}")
                 continue
             (pasta / f"{self.id}_{grupo}.pdf").write_bytes(corpo)
+            if os.environ.get("CE_B64"):   # PDF inteiro no log, para depurar o leitor fora do GitHub
+                import base64
+                b = base64.b64encode(corpo).decode()
+                for i in range(0, len(b), 4000):
+                    print(f"B64 {self.id}_{grupo} {b[i:i + 4000]}")
             n = sum(1 for *_x, c in linhas_do_pdf(corpo, grupo) if c[0] != "#DATA")
             print(f"\n[{self.id}] {grupo}: {n} linhas lidas de {url}")
             with pdfplumber.open(io.BytesIO(corpo)) as pdf:

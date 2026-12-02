@@ -97,6 +97,8 @@ jobs:
 
       - name: Inspecionar formulário (opcional)
         if: ${{ inputs.discover != '' && !inputs.diagnostico }}
+        env:
+          CE_B64: "1"
         run: python -m coleta.run --discover "${{ inputs.discover }}" --perfil "${{ inputs.perfil || 'computador' }}"
 
       # Cópia local das cotações (coleta/cache_cotacoes.py): só os dias que mudaram vêm do banco,
