@@ -232,6 +232,24 @@ class ColetorCE(ColetorBA):
         return out
 
     def discover(self, page, pasta):
+        import pdfplumber
+        for grupo, url in self._pdfs(page):
+            corpo = self._pdf(page, url)
+            if not corpo:
+                print(f"[{self.id}] {grupo}: não baixou {url}")
+                continue
+            (pasta / f"{self.id}_{grupo}.pdf").write_bytes(corpo)
+            n = sum(1 for *_x, c in linhas_do_pdf(corpo, grupo) if c[0] != "#DATA")
+            print(f"\n[{self.id}] {grupo}: {n} linhas lidas de {url}")
+            with pdfplumber.open(io.BytesIO(corpo)) as pdf:
+                pg = pdf.pages[0]
+                for ln in (pg.extract_text() or "").splitlines()[:30]:
+                    print("    TXT", ln)
+                if n == 0:
+                    ws = pg.extract_words()
+                    print("    WORDS", [(w["text"], round(w["x0"]), round(w["top"])) for w in ws[:90]])
+                    print("    RECTS", sorted({(round(r["top"]), round(r["x0"]), round(r["width"]), round(r["height"]))
+                                              for r in pg.rects + pg.lines})[:40])
         for d, ref in self.datas(page):
             print(f"\n[{self.id}] {d}: {[g for g, _ in ref]}")
             r = self.capturar(page, ref)
