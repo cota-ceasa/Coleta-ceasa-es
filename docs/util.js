@@ -9,7 +9,7 @@ const R$ = (v) => 'R$ ' + preco(v);
 // Sigla de cada praça na tela: abreviação da CIDADE (o id interno, usado no banco e nas
 // preferências salvas, não muda). Praça nova sem sigla aqui aparece com o próprio id.
 const SIGLA = {
-    ES: 'VIT', SP: 'SP', RJ: 'RIO', BA: 'SSA', RS: 'POA', SC: 'SJ',
+    ES: 'VIT', SP: 'SP', RJ: 'RIO', BA: 'SSA', RS: 'POA', SC: 'SJ', PE: 'REC',
     BH: 'BH', JF: 'JF', UDI: 'UDI', CAR: 'CAR', GV: 'GV', BAR: 'BAR', UBA: 'UBA',
     CWB: 'CWB', MGA: 'MGA', LDA: 'LDA', FOZ: 'FOZ', CVL: 'CAS'
 };

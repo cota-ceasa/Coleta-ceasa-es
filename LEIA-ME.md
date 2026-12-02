@@ -8,6 +8,7 @@ coleta/ceasas/ba.py      coletor da CEASA-BA/Salvador (baixa os PDFs listados no
 coleta/ceasas/rj.py      coletor da CEASA-RJ (Cotação -> ano -> mês -> PDF do dia)
 coleta/ceasas/pr.py      coletor da CEASA-PR: 5 unidades (página do ano -> unidade -> mês -> PDF do dia)
 coleta/ceasas/sp.py      coletor da CEAGESP capital (formulário de cotações, todas as categorias por data)
+coleta/ceasas/pe.py      coletor da CEASA-PE/Recife (uma página HTML por grupo de produtos, todos os grupos)
 coleta/ceasas/prohort.py inspeção do painel Prohort/Conab (unidades do interior da CEAGESP)
 coleta/db.py             banco (Postgres via DATABASE_URL, ou SQLite local sem configurar nada)
 coleta/exportar.py       banco -> dados.json
