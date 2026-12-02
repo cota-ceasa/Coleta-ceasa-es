@@ -21,9 +21,9 @@ from ..padronizar import cotacao, numero, produto_detalhe, sem_acento
 from .base import Coletor, parse_data
 
 URL = os.environ.get("CEASA_BA_URL", "https://www.ba.gov.br/sde/boletim-informativo-ceasa-periodo-eleitoral")
-# histórico (antes do período eleitoral): lista paginada da SDE (?page=0,1,2...) com links para as
-# publicações "Boletim de Preços Ceasa dd/mm/aaaa" (/sde/publicacoes/<id>/<nome>), cada uma com o PDF
-URLS_HIST = [u for u in os.environ.get("CEASA_BA_HIST", "https://www.ba.gov.br/sde/boletim-informativo-ceasa").split()]
+# histórico (desde 2020): lista paginada de publicações da SDE, categoria Ceasa (?page=0..17, 40 por página),
+# com links "Boletim de preços Ceasa - Seg, 27/04/2020" para a página da publicação, que tem o PDF
+URLS_HIST = [u for u in os.environ.get("CEASA_BA_HIST", "https://www.ba.gov.br/sde/publicacoes/Ceasa").split()]
 MAX_PAGINAS = 80
 # grafias do boletim da BA que diferem do nome padrão (o resto casa sozinho)
 APELIDOS = {
