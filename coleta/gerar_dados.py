@@ -43,7 +43,7 @@ GRUPOS = {
                "Banana Prata", "Banana Terra", "Coco Seco", "Coco Verde", "Goiaba", "Kiwi", "Laranja Baía",
                "Laranja Lima", "Laranja Pera", "Lima da Pérsia", "Limão Siciliano", "Limão Tahiti",
                "Mamão Formosa", "Mamão Havaí", "Manga", "Maracujá Azedo", "Maçã", "Melancia", "Melão",
-               "Morango", "Laranja Mimo", "Pêra", "Pêssego", "Tangerina", "Uva (outras)", "Uva Itália", "Uva Niágara", "Uva Passa"],
+               "Morango", "Laranja Mimo", "Banana", "Cajarana", "Jatobá", "Murici", "Pepinete", "Pequi", "Pêra", "Pêssego", "Tangerina", "Uva (outras)", "Uva Itália", "Uva Niágara", "Uva Passa"],
     "ovos_graos": ["Açúcar", "Amendoim", "Arroz", "Azeite de Dendê", "Castanha de Caju", "Farelo de Trigo", "Feijão Fradinho", "Leite de Coco", "Pinhão", "Sal", "Trigo", "Farinha de Mandioca", "Feijão Carioca", "Feijão Manteiga", "Feijão Preto",
                    "Feijão Vermelho", "Fubá", "Milho Seco", "Ovos", "Ovos de Codorna", "Café", "Farinha de Trigo",
                    "Óleo de Soja"],
