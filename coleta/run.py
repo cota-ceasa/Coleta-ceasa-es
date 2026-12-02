@@ -218,7 +218,10 @@ def main():
                 ctx.close()
         # carga do histórico: depois que todas as praças pegaram os boletins recentes, usa o tempo que
         # sobrar para baixar os antigos (do mais antigo para o mais novo), algumas dezenas por praça
-        hist = dt.date.fromisoformat(a.historico) if a.historico else None
+        try:
+            hist = dt.date.fromisoformat(a.historico) if a.historico else None
+        except ValueError:   # ex.: CARGA_INICIO=parar
+            hist = None
         if hist and hist < inicio and not a.renormalizar:
             log(f"[histórico] carga desde {hist}: até {a.max_historico} boletins por praça nesta execução")
             for c in alvo:
