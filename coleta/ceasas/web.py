@@ -23,7 +23,7 @@ class InspecaoWeb:
             if r.request.resource_type not in ("xhr", "fetch", "document"):
                 return
             try:
-                corpo = r.text()[:2500]
+                corpo = r.text()[:200000]
             except Exception as e:  # noqa: BLE001
                 corpo = f"<sem corpo: {e}>"
             chamadas.append((r.request.method, r.status, r.url, r.request.post_data or "", corpo))
@@ -53,6 +53,7 @@ class InspecaoWeb:
             print("CALL", m, st, u[:500])
             if post:
                 print("POST", post[:1000])
-            print("RESP", re.sub(r"\s+", " ", corpo)[:1500])
+            lim = 120000 if corpo.lstrip().startswith(("{", "[")) and u == self.url else 1500
+            print("RESP", re.sub(r"\s+", " ", corpo)[:lim])
         (pasta / "web.html").write_text(page.content(), encoding="utf-8")
         page.screenshot(path=str(pasta / "web.png"), full_page=True)
