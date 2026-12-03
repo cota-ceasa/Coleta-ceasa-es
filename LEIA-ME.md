@@ -40,7 +40,7 @@ coleta/schema.sql        tabelas (criadas sozinhas)
 ## Carga do histórico
 
 Toda execução da coleta, depois dos boletins recentes de todas as praças, usa o
-tempo que sobrar para baixar boletins antigos desde 2020-01-01 (até `CARGA_MAX`, padrão 30, por praça). O log mostra `[histórico]` e
+tempo que sobrar para baixar boletins antigos desde 2021-01-01 — em dez/2026 só desde 2024, por causa da cota do Neon — (até `CARGA_MAX`, padrão 30, por praça). O log mostra `[histórico]` e
 quantos faltam. Para parar (ou mudar o início), crie a variável do repositório `CARGA_INICIO`
 (Settings → Secrets and variables → Actions → Variables) com o valor `parar` (ou outra data). A CEASA-CE não tem histórico no site (só o boletim do dia).
 

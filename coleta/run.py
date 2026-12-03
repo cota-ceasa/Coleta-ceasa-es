@@ -222,6 +222,9 @@ def main():
             hist = dt.date.fromisoformat(a.historico) if a.historico else None
         except ValueError:   # ex.: CARGA_INICIO=parar
             hist = None
+        if hist and hoje < dt.date(2027, 1, 1):
+            # dez/2026: só desde 2024, para não arriscar a cota mensal do Neon; 2021-2023 a partir de jan/2027
+            hist = max(hist, dt.date(2024, 1, 1))
         if hist and hist < inicio and not a.renormalizar:
             log(f"[histórico] carga desde {hist}: até {a.max_historico} boletins por praça nesta execução")
             for c in alvo:

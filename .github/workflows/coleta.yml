@@ -129,7 +129,7 @@ jobs:
           REBAIXAR: ${{ inputs.rebaixar }}
           # carga do histórico em todas as execuções; para parar, crie a variável do repositório
           # CARGA_INICIO = parar (ou outra data para mudar o início)
-          CARGA_INICIO: ${{ vars.CARGA_INICIO || '2020-01-01' }}
+          CARGA_INICIO: ${{ vars.CARGA_INICIO || '2021-01-01' }}   # em dez/2026 o run.py limita a 2024
           CARGA_MAX: ${{ vars.CARGA_MAX }}
           PERFIL: ${{ inputs.perfil }}
           CEASAS: ${{ inputs.ceasas }}
