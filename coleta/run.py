@@ -12,7 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import db, juncao
+from . import db, juncao, uso
+import time
 from .ceasas import INSPECAO, REGISTRO
 from . import cache_cotacoes
 from .exportar import exportar
@@ -64,7 +65,7 @@ def coletar(c, page, conn, inicio, fim, maximo, prazo=None, rebaixar=False):
         f"| pendentes: {len(pend)}")
     if not lote:
         log(f"[{c.id}] nada a coletar: todas as datas do período já foram coletadas")
-        return
+        return 0
     log(f"[{c.id}] NESTA EXECUÇÃO vou coletar {len(lote)} boletins, de {lote[0][0]} a {lote[-1][0]}:")
     print(lista_datas([d for d, _ in lote]), flush=True)
     if len(pend) > len(lote):
@@ -114,6 +115,7 @@ def coletar(c, page, conn, inicio, fim, maximo, prazo=None, rebaixar=False):
     feitos = cont["ok"] + cont["sem_dados"] + cont["erro"]
     log(f"[{c.id}] RESUMO: {cont['ok']} coletados, {cont['sem_dados']} sem boletim, {cont['erro']} com erro "
         f"({feitos} de {len(lote)} tentados); faltam {len(pend) - cont['ok'] - cont['sem_dados']} no período")
+    return len(pend) - cont["ok"] - cont["sem_dados"]
 
 
 def normalizar(conn, c):
@@ -155,8 +157,10 @@ def main():
                          "do timeout do job). 0 = sem limite")
     ap.add_argument("--historico", default=os.environ.get("CARGA_INICIO") or None, metavar="AAAA-MM-DD",
                     help="depois da coleta normal, baixa também boletins antigos desde esta data")
-    ap.add_argument("--max-historico", type=int, default=int(os.environ.get("CARGA_MAX") or 30),
+    ap.add_argument("--max-historico", type=int, default=int(os.environ.get("CARGA_MAX") or 200),
                     help="máx. boletins antigos por praça em cada execução")
+    ap.add_argument("--madrugada", action="store_true", default=os.environ.get("MADRUGADA") == "1",
+                    help="execução da madrugada: além da coleta normal, faz a carga do histórico")
     ap.add_argument("--rebaixar", action="store_true", help="baixa de novo os boletins do período, mesmo os já coletados")
     ap.add_argument("--headed", action="store_true", help="mostra o navegador (uso local)")
     a = ap.parse_args()
@@ -220,28 +224,40 @@ def main():
                 print(f"[{c.id}] FALHOU: {e}")
             finally:
                 ctx.close()
-        # carga do histórico: depois que todas as praças pegaram os boletins recentes, usa o tempo que
-        # sobrar para baixar os antigos (do mais antigo para o mais novo), algumas dezenas por praça
+        # carga do histórico: só na execução da madrugada, um ano a mais por vez, e só enquanto o uso
+        # do plano gratuito do Neon estiver abaixo de 60% (proporcional ao dia do mês; veja coleta/uso.py)
         try:
-            hist = dt.date.fromisoformat(a.historico) if a.historico else None
+            limite_hist = dt.date.fromisoformat(a.historico) if a.historico else None
         except ValueError:   # ex.: CARGA_INICIO=parar
-            hist = None
-        if hist and hoje < dt.date(2027, 1, 1):
-            # dez/2026: só desde 2024, para não arriscar a cota mensal do Neon; 2021-2023 a partir de jan/2027
-            hist = max(hist, dt.date(2024, 1, 1))
-        if hist and hist < inicio and not a.renormalizar:
-            log(f"[histórico] carga desde {hist}: até {a.max_historico} boletins por praça nesta execução")
+            limite_hist = None
+        if a.madrugada and limite_hist and not a.renormalizar:
+            hist = dt.date.fromisoformat(uso.parametro(conn, "historico_inicio", "2024-01-01"))
+            hist = max(hist, limite_hist)
+            log(f"[histórico] carga desde {hist} (limite {limite_hist}); até {a.max_historico} boletins por praça")
+            completo = True
             for c in alvo:
+                pode, txt = uso.situacao(conn, conn.bytes, time.time() - conn.inicio)
+                if not pode:
+                    log(f"[histórico] parando: uso do Neon no teto de 60% -> {txt}")
+                    completo = False
+                    break
                 if prazo and dt.datetime.now(BRT) >= prazo:
-                    log("[histórico] sem tempo nesta execução; continua na próxima")
+                    log("[histórico] sem tempo nesta execução; continua na próxima madrugada")
+                    completo = False
                     break
                 ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))
                 try:
-                    coletar(c, ctx.new_page(), conn, hist, inicio - dt.timedelta(days=1), a.max_historico, prazo)
+                    falta = coletar(c, ctx.new_page(), conn, hist, inicio - dt.timedelta(days=1), a.max_historico, prazo)
+                    completo = completo and not falta
                 except Exception as e:  # noqa: BLE001  (histórico é extra: não conta como falha)
                     print(f"[{c.id}] histórico FALHOU: {e}")
+                    completo = False
                 finally:
                     ctx.close()
+            if completo and hist > limite_hist:
+                novo = max(limite_hist, hist.replace(year=hist.year - 1))
+                uso.gravar_parametro(conn, "historico_inicio", novo.isoformat())
+                log(f"[histórico] {hist.year} completo em todas as praças; próxima madrugada começa {novo.year}")
         browser.close()
 
     for c in alvo:
@@ -264,6 +280,11 @@ def main():
         if df is None:
             df = cache_cotacoes.cotacoes(conn)
         exportar(conn, a.json, df)
+    try:
+        uso.registrar(conn, conn.bytes, int(time.time() - conn.inicio))
+        log(f"[uso do Neon no mês] {uso.situacao(conn)[1]}")
+    except Exception as e:  # noqa: BLE001
+        log(f"[uso do Neon] não consegui registrar ({e})")
     conn.close()
     if not a.sem_exportar and falhas_juncao:   # aviso amarelo no GitHub, sem impedir a publicação
         print(f"::warning::junção de séries falhou: {falhas_juncao}")
