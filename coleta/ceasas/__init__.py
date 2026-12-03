@@ -12,6 +12,6 @@ from .rs import ColetorRS
 from .sc import ColetorSC
 from .sp import ColetorSP
 
-REGISTRO = {c.id: c for c in (ColetorES(), ColetorBA(), ColetorRJ(), ColetorSP(), ColetorRS(), ColetorSC(), ColetorPE(), *COLETORES_CE, ColetorGO(), *COLETORES_PR)}
+REGISTRO = {c.id: c for c in (ColetorES(), ColetorBA(), ColetorRJ(), ColetorSP(), ColetorRS(), ColetorSC(), ColetorPE(), *COLETORES_CE, ColetorGO(), ColetorDF(), *COLETORES_PR)}
 # só para --discover (ainda não coletam)
-INSPECAO = {c.id: c for c in (InspecaoProhort(), ColetorDF())}
+INSPECAO = {c.id: c for c in (InspecaoProhort(),)}
