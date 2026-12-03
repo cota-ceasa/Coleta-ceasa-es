@@ -110,6 +110,21 @@ function montarMercados() {
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${corMercado(m.id)}"></span>
                 <span class="truncate">${esc(ufDe(m) ? nomeCurto(m).replace(/\s*\([^)]*\)\s*$/, '') : nomeCurto(m))}</span>${ehCapital(m) ? '<span class="ml-auto text-[10px] font-semibold text-ouro ico-campo uppercase shrink-0">capital</span>' : ''}
             </label>`;
+    // Cada estado mostra só a capital; as outras praças ficam atrás da setinha (expande/recolhe)
+    const blocoEstado = e => {
+        const caps = e.mercados.filter(ehCapital);
+        const prim = caps.length ? caps : e.mercados.slice(0, 1);
+        const resto = e.mercados.filter(m => !prim.includes(m));
+        const chave = e.uf || 'outros';
+        const aberto = UF_ABERTAS.has(chave);
+        const seta = resto.length ? `<button type="button" id="btn-uf-${esc(chave)}" onclick="expandirUF(event, '${esc(chave)}')" aria-expanded="${aberto}"
+                aria-label="${aberto ? 'Recolher' : 'Mostrar'} outras praças de ${esc(estado(e.uf) || 'Outros')}"
+                class="ml-auto flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-ouro px-2 py-0.5 rounded-md">
+                +${resto.length} <i class="fa-solid fa-chevron-down text-[10px] transition-transform ${aberto ? 'rotate-180' : ''}"></i></button>` : '';
+        return `${e.uf ? `<div class="flex items-center px-3 pt-1"><p class="text-[11px] font-semibold text-slate-400">${esc(estado(e.uf))}</p>${seta}</div>` : (seta ? `<div class="flex px-3 pt-1">${seta}</div>` : '')}
+            ${prim.map(linha).join('')}
+            ${resto.length ? `<div id="uf-${esc(chave)}" class="${aberto ? '' : 'hidden'}">${resto.map(linha).join('')}</div>` : ''}`;
+    };
     el('pop-mercados').innerHTML = `
         <div class="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
             <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Locais</p>
@@ -122,9 +137,22 @@ function montarMercados() {
         <div class="max-h-[60vh] overflow-y-auto">
         ${mercadosPorRegiao().map(r => `
             <p class="px-3 pt-2.5 pb-0.5 text-xs font-bold text-verde-claro uppercase tracking-wide">${esc(r.regiao)}</p>
-            ${r.estados.map(e => `${e.uf ? `<p class="px-3 pt-1 text-[11px] font-semibold text-slate-400">${esc(estado(e.uf))}</p>` : ''}${e.mercados.map(linha).join('')}`).join('')}`).join('')}
+            ${r.estados.map(blocoEstado).join('')}`).join('')}
         </div>
         <button onclick="fecharMercados()" class="w-full mt-1 bg-ouro text-mata-950 font-bold rounded-lg py-2 text-sm">Pronto</button>`;
+}
+// estados com as praças do interior abertas no seletor de locais
+const UF_ABERTAS = new Set();
+function expandirUF(ev, uf) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const abrir = !UF_ABERTAS.has(uf);
+    abrir ? UF_ABERTAS.add(uf) : UF_ABERTAS.delete(uf);
+    const div = el('uf-' + uf);
+    if (div) div.classList.toggle('hidden', !abrir);
+    const b = ev.currentTarget;
+    b.setAttribute('aria-expanded', abrir);
+    b.querySelector('i')?.classList.toggle('rotate-180', abrir);
 }
 function atualizarBotaoMercados() {
     const b = el('btn-mercado-rot');
@@ -133,7 +161,16 @@ function atualizarBotaoMercados() {
     b.textContent = apenasFavoritos ? '📍 Todos os locais'
         : ms.length === 1 ? '📍 ' + nomeCurto(ms[0])
         : ms.length ? '📍 ' + (ms.length <= 3 ? ms.map(m => sig(m.id)).join(', ') : `${ms.length} locais`) : '📍 Local';
-    el('pop-mercados').querySelectorAll('input').forEach(c => { c.checked = mercadosSel.includes(c.value); });
+    el('pop-mercados').querySelectorAll('input').forEach(c => {
+        c.checked = mercadosSel.includes(c.value);
+        const grupo = c.closest('[id^="uf-"]');   // praça do interior marcada: deixa o estado aberto
+        if (c.checked && grupo && grupo.classList.contains('hidden')) {
+            grupo.classList.remove('hidden');
+            UF_ABERTAS.add(grupo.id.slice(3));
+            const b = el('btn-uf-' + grupo.id.slice(3));
+            if (b) { b.setAttribute('aria-expanded', 'true'); b.querySelector('i')?.classList.add('rotate-180'); }
+        }
+    });
 }
 function abrirMercados(ev) {
     ev.stopPropagation();
