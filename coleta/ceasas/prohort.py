@@ -52,7 +52,7 @@ class InspecaoProhort:
         for i in range(sels.count()):
             s = sels.nth(i)
             ops = [(o.get_attribute("value"), o.inner_text().strip()) for o in s.locator("option").all()]
-            print(f"select #{i} id={s.get_attribute('id')} ({len(ops)} opções): {ops[:40]}")
+            print(f"select #{i} id={s.get_attribute('id')} ({len(ops)} opções): {ops[:120]}")
             if len(ops) > 1:
                 try:   # escolhe a 2ª opção para o painel disparar a consulta dependente
                     s.select_option(value=ops[1][0])
@@ -64,5 +64,7 @@ class InspecaoProhort:
         page.screenshot(path=str(pasta / "painel.png"), full_page=True)
         (pasta / "chamadas.json").write_text(json.dumps(chamadas, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(chamadas)} chamadas CDA gravadas em {pasta}/chamadas.json")
-        for c in chamadas[:30]:
-            print(" ", c["metodo"], c["url"][:200], (c["post"] or "")[:200])
+        for c in chamadas[:40]:
+            print("CALL", c["metodo"], c["status"], c["url"][:600])
+            print("POST", (c["post"] or "")[:1500])
+            print("RESP", (c["resposta"] or "")[:2500].replace("\n", " "))
