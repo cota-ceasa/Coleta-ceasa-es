@@ -32,6 +32,8 @@ def _criar(id_, nome, valor, sigla, chaves):
         "cabecalho_chaves": chaves,
         "outros_mercados": tuple(c for c in _TODOS if c not in chaves),
         "apelidos": {},
+        "botoes": ("text=Pesquisar Boletim", "a:has-text('Pesquisar')", "input[value*='Pesquisar']",
+                   "button:has-text('Pesquisar')", "[id^='sc_b_pesq']"),
     })()
 
 

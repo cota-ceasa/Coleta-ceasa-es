@@ -104,13 +104,15 @@ class ColetorES(Coletor):
         page.select_option(SEL_DATAS, value=ref)   # pode recarregar a página também
         page.wait_for_timeout(1000)
         page.wait_for_load_state("networkidle")
-        for s in BTN_OK:
+        # ES: "Ok"; MG (formulário mobile): "Pesquisar Boletim". Clica no primeiro visível.
+        for s in list(getattr(self, "botoes", ())) + BTN_OK:
             loc = page.locator(s)
-            if loc.count():
-                loc.first.click()
+            vis = [loc.nth(i) for i in range(loc.count()) if loc.nth(i).is_visible()]
+            if vis:
+                vis[0].click(timeout=15000)
                 break
         else:
-            raise RuntimeError("botão Ok não encontrado")
+            raise RuntimeError("botão de pesquisa (Ok / Pesquisar Boletim) não encontrado")
         try:
             html = self._esperar_grade(page.context)
             if html is not None:
