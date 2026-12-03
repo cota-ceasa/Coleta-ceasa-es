@@ -47,6 +47,26 @@ class InspecaoProhort:
                 vals = sorted({c[i] for c in cols if len(c) > i})
                 print(f"COL{i}", len(vals), vals[:60])
 
+        # varredura completa: praças, período e produtos
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resumo, produtos = {}, {}
+        with urllib.request.urlopen(req, timeout=600) as r:
+            next(r)
+            for raw in r:
+                c = [x.strip() for x in raw.decode("utf-8", "replace").split(";")]
+                if len(c) < 8:
+                    continue
+                k = (c[2], c[3], c[0])
+                d = c[6][:10]
+                a = resumo.setdefault(k, [d, d, 0])
+                a[0], a[1], a[2] = min(a[0], d), max(a[1], d), a[2] + 1
+                produtos.setdefault(k, set()).add(c[4])
+        for k in sorted(resumo):
+            a = resumo[k]
+            print("CEASA", k[0], "|", k[1], "|", k[2], "|", a[0], "a", a[1], "|", a[2], "linhas |", len(produtos[k]), "produtos")
+        todos = sorted(set().union(*produtos.values()))
+        print("PRODUTOS", len(todos), todos)
+
     def _painel_antigo(self, page, pasta):
         pasta = pasta / "prohort"
         pasta.mkdir(parents=True, exist_ok=True)
