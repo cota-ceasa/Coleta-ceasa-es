@@ -37,11 +37,13 @@ INICIAL = {"2026-12": (700 * 1024 ** 2, 10 * 3600 / CU_MEDIO - 300 * 40, 40)}
 def ler(conn):
     """{'bytes', 'segundos', 'execucoes', 'armazenamento'} do mês (sem a execução atual)."""
     conn.executar(SQL_TABELA)
-    if conn.pg and mes_atual() in INICIAL and not conn.consultar("SELECT 1 FROM uso_banco WHERE mes = %s", (mes_atual(),)):
+    if conn.pg and mes_atual() in INICIAL and parametro(conn, f"uso_inicial_{mes_atual()}") is None:
         b, seg, ex = INICIAL[mes_atual()]
-        conn.executar("INSERT INTO uso_banco (mes, execucoes, bytes, segundos) VALUES (%s, %s, %s, %s)",
+        conn.executar("INSERT INTO uso_banco (mes, execucoes, bytes, segundos) VALUES (%s, %s, %s, %s) "
+                      "ON CONFLICT (mes) DO UPDATE SET execucoes = uso_banco.execucoes + EXCLUDED.execucoes, "
+                      "bytes = uso_banco.bytes + EXCLUDED.bytes, segundos = uso_banco.segundos + EXCLUDED.segundos",
                       (mes_atual(), ex, int(b), int(seg)))
-        conn.commit()
+        gravar_parametro(conn, f"uso_inicial_{mes_atual()}", "1")
     r = conn.consultar("SELECT bytes, segundos, execucoes, armazenamento FROM uso_banco WHERE mes = %s", (mes_atual(),))
     b, s, e, a = (r[0] if r else (0, 0, 0, None))
     return {"bytes": int(b or 0), "segundos": int(s or 0), "execucoes": int(e or 0), "armazenamento": a}
@@ -73,8 +75,16 @@ def situacao(conn, extra_bytes=0, extra_seg=0):
     return pode, txt
 
 
+def tabelas(conn):
+    """[(tabela, bytes com índices)] das maiores tabelas."""
+    if not conn.pg:
+        return []
+    return conn.consultar("SELECT relname, pg_total_relation_size(relid) FROM pg_catalog.pg_statio_user_tables "
+                          "ORDER BY 2 DESC LIMIT 8")
+
+
 def registrar(conn, bytes_, segundos):
-    conn.executar(SQL_TABELA)
+    ler(conn)   # garante a linha do mês (e o uso inicial estimado) antes de somar esta execução
     arm = armazenamento(conn)
     agora = dt.datetime.now().isoformat(timespec="seconds")
     if conn.pg:

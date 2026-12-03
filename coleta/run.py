@@ -283,6 +283,7 @@ def main():
     try:
         uso.registrar(conn, conn.bytes, int(time.time() - conn.inicio))
         log(f"[uso do Neon no mês] {uso.situacao(conn)[1]}")
+        log("[uso do Neon] maiores tabelas: " + ", ".join(f"{t} {b / 1024 ** 2:.0f} MB" for t, b in uso.tabelas(conn)))
     except Exception as e:  # noqa: BLE001
         log(f"[uso do Neon] não consegui registrar ({e})")
     conn.close()
