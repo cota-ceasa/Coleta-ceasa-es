@@ -1,6 +1,7 @@
 """Registro das CEASAs coletadas. Para adicionar uma: crie ceasas/xx.py e inclua aqui."""
 from .ba import ColetorBA
 from .ce import COLETORES_CE
+from .df import ColetorDF
 from .es import ColetorES
 from .go import ColetorGO
 from .pe import ColetorPE
@@ -13,4 +14,4 @@ from .sp import ColetorSP
 
 REGISTRO = {c.id: c for c in (ColetorES(), ColetorBA(), ColetorRJ(), ColetorSP(), ColetorRS(), ColetorSC(), ColetorPE(), *COLETORES_CE, ColetorGO(), *COLETORES_PR)}
 # só para --discover (ainda não coletam)
-INSPECAO = {c.id: c for c in (InspecaoProhort(),)}
+INSPECAO = {c.id: c for c in (InspecaoProhort(), ColetorDF())}
