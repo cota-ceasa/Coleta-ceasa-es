@@ -281,6 +281,12 @@ def main():
             df = cache_cotacoes.cotacoes(conn)
         exportar(conn, a.json, df)
     try:
+        n = db.podar_linhas_brutas(conn)
+        if n:
+            log(f"[espaço] {n} linhas brutas com mais de {db.DIAS_LINHAS_BRUTAS} dias apagadas (cotações mantidas)")
+    except Exception as e:  # noqa: BLE001
+        log(f"[espaço] não consegui apagar linhas brutas antigas ({e})")
+    try:
         uso.registrar(conn, conn.bytes, int(time.time() - conn.inicio))
         log(f"[uso do Neon no mês] {uso.situacao(conn)[1]}")
         log("[uso do Neon] maiores tabelas: " + ", ".join(f"{t} {b / 1024 ** 2:.0f} MB" for t, b in uso.tabelas(conn)))

@@ -197,3 +197,24 @@ def cotacoes_validadas(conn):
 
 def rotulos(conn):
     return {r[0]: r[1] for r in conn.consultar("SELECT id, nome FROM ceasa ORDER BY id")}
+
+
+DIAS_LINHAS_BRUTAS = int(os.environ.get("DIAS_LINHAS_BRUTAS") or 90)
+
+
+def podar_linhas_brutas(conn, dias=DIAS_LINHAS_BRUTAS):
+    """Apaga as linhas brutas (texto lido do PDF/página) de boletins já padronizados com mais de
+    'dias' dias, para caber no plano gratuito do Neon (1 GB). As cotações ficam; só deixa de ser possível
+    repadronizar esses boletins sem baixar de novo (--rebaixar). Compacta a tabela se apagou muito."""
+    corte = conn.d(dt.date.today() - dt.timedelta(days=dias))
+    cur = conn.executar("DELETE FROM linha_bruta AS l WHERE l.data < %s AND EXISTS (SELECT 1 FROM boletim b "
+                        "WHERE b.ceasa_id = l.ceasa_id AND b.data = l.data AND b.normalizado)", (corte,))
+    n = cur.rowcount or 0
+    conn.commit()
+    if n and conn.pg and n >= 20000:
+        conn.raw.autocommit = True   # VACUUM não roda dentro de transação
+        try:
+            conn.executar("VACUUM FULL linha_bruta")
+        finally:
+            conn.raw.autocommit = False
+    return n

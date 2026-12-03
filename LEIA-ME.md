@@ -48,7 +48,8 @@ para 2023, e assim até 2021 (`CARGA_INICIO`). As outras execuções do dia não
 Limite do Neon (plano gratuito: 1 GB de banco, 5 GB/mês de transferência, 100 CU-horas/mês): a coleta
 estima o próprio uso (tabela `uso_banco`, linha `[uso do Neon no mês]` no fim de cada log) e a carga
 só continua enquanto transferência e compute estão abaixo de 60% do plano, proporcional ao dia do mês,
-e o banco abaixo de 600 MB. Para parar a carga: variável do repositório `CARGA_INICIO` = `parar`.
+e o banco abaixo de 600 MB. Para caber em 1 GB, as linhas brutas (texto lido de cada boletim) só ficam
+guardadas por 90 dias (`DIAS_LINHAS_BRUTAS`); as cotações ficam todas. Para parar a carga: variável do repositório `CARGA_INICIO` = `parar`.
 
 ## Como funciona a conferência
 
