@@ -30,6 +30,24 @@ class InspecaoProhort:
     uf = ""
 
     def discover(self, page, pasta):
+        """Arquivo aberto da Conab (Portal de Informações -> Downloads -> Prohort Diário)."""
+        import urllib.request
+        url = os.environ.get("PROHORT_TXT", "https://portaldeinformacoes.conab.gov.br/downloads/arquivos/ProhortDiario.txt")
+        for faixa in ("bytes=0-300000", "bytes=-300000"):
+            req = urllib.request.Request(url, headers={"Range": faixa, "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                print("PROHORT", faixa, r.status, dict(r.headers))
+                txt = r.read().decode("latin-1")
+            linhas = txt.splitlines()
+            for ln in linhas[:25]:
+                print("LINE", ln)
+            sep = ";" if linhas and linhas[0].count(";") >= linhas[0].count("\t") else "\t"
+            cols = [ln.split(sep) for ln in linhas[1:-1]]
+            for i in range(min(12, max((len(c) for c in cols), default=0))):
+                vals = sorted({c[i] for c in cols if len(c) > i})
+                print(f"COL{i}", len(vals), vals[:60])
+
+    def _painel_antigo(self, page, pasta):
         pasta = pasta / "prohort"
         pasta.mkdir(parents=True, exist_ok=True)
         chamadas = []
