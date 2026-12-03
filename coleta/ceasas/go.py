@@ -28,6 +28,9 @@ APELIDOS = {
     "COUVE MACO": "Couve",
     "COUVE EM MOLHO": "Couve",
     "MARACUJA AZEDO": "Maracujá Azedo",
+    "OVO": "Ovos",
+    "LIMAO NACIONAL SICILIANO": "Limão Siciliano",
+    "PHYSALES": "Physalis",
 }
 PREF = {"CX": "CX", "SC": "SC", "SACO": "SC", "BD": "BDJ", "BDJ": "BDJ", "ENG": "ENG", "PCT": "PCT", "PC": "PCT",
         "FD": "FRD", "FRD": "FRD"}
