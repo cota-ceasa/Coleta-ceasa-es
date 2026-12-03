@@ -18,6 +18,9 @@ class Conexao:
     def __init__(self, raw, postgres):
         self.raw, self.pg = raw, postgres
         self.celulas_array = False   # no Neon antigo, linha_bruta.celulas é text[]
+        self.bytes = 0               # estimativa de bytes trafegados (coleta/uso.py)
+        import time
+        self.inicio = time.time()
 
     def _sql(self, sql):
         return sql if self.pg else sql.replace("%s", "?")
@@ -27,6 +30,7 @@ class Conexao:
         return data if self.pg else data.isoformat()
 
     def executar(self, sql, params=()):
+        self.bytes += 2048
         cur = self.raw.cursor()
         try:
             cur.execute(self._sql(sql), params)
@@ -36,6 +40,7 @@ class Conexao:
         return cur
 
     def varios(self, sql, lista):
+        self.bytes += 2048 * max(1, len(lista) // 500)
         if lista:
             cur = self.raw.cursor()
             try:
@@ -45,7 +50,10 @@ class Conexao:
                 raise
 
     def consultar(self, sql, params=()):
-        return self.executar(sql, params).fetchall()
+        linhas = self.executar(sql, params).fetchall()
+        # resposta: 7 bytes por linha + 4 por campo + o texto do valor; x1,15 de TLS/protocolo
+        self.bytes += int(sum(7 + sum(4 + len(str(v)) for v in r) for r in linhas) * 1.15)
+        return linhas
 
     def commit(self):
         self.raw.commit()

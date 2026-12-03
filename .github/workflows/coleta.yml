@@ -5,6 +5,9 @@ on:
     # todo dia, a cada 2 h das 06:00 às 22:00 de Brasília (UTC-3 = UTC 09:00-01:00)
     - cron: "0 9-23/2 * * *"
     - cron: "0 1 * * *"
+    # madrugada (03:17 de Brasília): coleta normal + carga do histórico, um ano a mais por vez,
+    # enquanto o uso do Neon estiver abaixo de 60% do plano gratuito (coleta/uso.py)
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       discover:
@@ -61,7 +64,7 @@ concurrency:
 jobs:
   coleta:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.limite_min != '' && inputs.limite_min != null && 360 || 120 }}
+    timeout-minutes: ${{ (inputs.limite_min != '' && inputs.limite_min != null || github.event.schedule == '17 6 * * *') && 360 || 120 }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
@@ -121,7 +124,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PYTHONUNBUFFERED: "1"
-          LIMITE_MIN: ${{ inputs.limite_min || '100' }}   # job tem 120 min (360 se informado): sobra tempo p/ publicar
+          LIMITE_MIN: ${{ inputs.limite_min || (github.event.schedule == '17 6 * * *' && '300') || '100' }}   # job: 120 min (360 se informado ou madrugada)
+          MADRUGADA: ${{ github.event.schedule == '17 6 * * *' && '1' || '' }}
           INICIO: ${{ inputs.inicio }}
           JUNCOES: ${{ inputs.juncoes_simular && 'simular' || 'aplicar' }}
           MAXIMO: ${{ inputs.max }}
@@ -129,7 +133,7 @@ jobs:
           REBAIXAR: ${{ inputs.rebaixar }}
           # carga do histórico em todas as execuções; para parar, crie a variável do repositório
           # CARGA_INICIO = parar (ou outra data para mudar o início)
-          CARGA_INICIO: ${{ vars.CARGA_INICIO || '2021-01-01' }}   # em dez/2026 o run.py limita a 2024
+          CARGA_INICIO: ${{ vars.CARGA_INICIO || '2021-01-01' }}   # ano mais antigo da carga (madrugada)
           CARGA_MAX: ${{ vars.CARGA_MAX }}
           PERFIL: ${{ inputs.perfil }}
           CEASAS: ${{ inputs.ceasas }}

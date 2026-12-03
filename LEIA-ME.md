@@ -39,12 +39,16 @@ coleta/schema.sql        tabelas (criadas sozinhas)
 3. Depois disso o agendamento (todo dia, a cada 30 min das 05:00 às 12:00) busca só os boletins novos.
    O app é republicado a cada execução.
 
-## Carga do histórico
+## Carga do histórico (de madrugada)
 
-Toda execução da coleta, depois dos boletins recentes de todas as praças, usa o
-tempo que sobrar para baixar boletins antigos desde 2021-01-01 — em dez/2026 só desde 2024, por causa da cota do Neon — (até `CARGA_MAX`, padrão 30, por praça). O log mostra `[histórico]` e
-quantos faltam. Para parar (ou mudar o início), crie a variável do repositório `CARGA_INICIO`
-(Settings → Secrets and variables → Actions → Variables) com o valor `parar` (ou outra data). A CEASA-CE não tem histórico no site (só o boletim do dia).
+A execução das 03:17 (Brasília) faz a coleta normal e, depois, baixa boletins antigos de todas as
+praças, um ano por vez: começa em 2024; quando 2024 está completo em todas, a madrugada seguinte passa
+para 2023, e assim até 2021 (`CARGA_INICIO`). As outras execuções do dia não fazem carga.
+
+Limite do Neon (plano gratuito: 1 GB de banco, 5 GB/mês de transferência, 100 CU-horas/mês): a coleta
+estima o próprio uso (tabela `uso_banco`, linha `[uso do Neon no mês]` no fim de cada log) e a carga
+só continua enquanto transferência e compute estão abaixo de 60% do plano, proporcional ao dia do mês,
+e o banco abaixo de 600 MB. Para parar a carga: variável do repositório `CARGA_INICIO` = `parar`.
 
 ## Como funciona a conferência
 
