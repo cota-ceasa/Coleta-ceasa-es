@@ -51,7 +51,7 @@ class ColetorES(Coletor):
         # minutos. Recarrega algumas vezes antes de desistir e diferencia "fora do ar" de "mudou".
         for t in range(tentativas):
             try:
-                page.goto(URL, wait_until="networkidle", timeout=60000)
+                page.goto(getattr(self, "url", URL), wait_until="networkidle", timeout=60000)
                 if self._contar(page, SEL_MERCADO):
                     break
             except Exception:  # noqa: BLE001 (timeout / site fora do ar: tenta de novo)
@@ -67,9 +67,12 @@ class ColetorES(Coletor):
             if tem_select:
                 raise RuntimeError("formulário mudou: select de mercado não encontrado (rode --discover ES)")
             raise RuntimeError("site do ES abriu sem o formulário (instabilidade do site; tenta na próxima execução)")
-        valor = MERCADO_ID
-        for o in page.locator(f"{SEL_MERCADO} option").all():  # confirma pelo nome, se o código mudar
-            if "GRANDE VIT" in o.inner_text().upper():
+        # mercado desta praça (ES: Grande Vitória; MG e outras praças do ES: subclasses definem
+        # mercado_valor e mercado_chave); confirma pelo nome, se o código mudar
+        valor = getattr(self, "mercado_valor", MERCADO_ID)
+        chave = getattr(self, "mercado_chave", "GRANDE VIT").upper()
+        for o in page.locator(f"{SEL_MERCADO} option").all():
+            if chave in o.inner_text().upper():
                 valor = o.get_attribute("value")
         page.select_option(SEL_MERCADO, value=valor)   # dispara a recarga
         page.wait_for_timeout(1000)
@@ -239,7 +242,7 @@ class ColetorES(Coletor):
         return m.groups() if m else None
 
     def discover(self, page, pasta):
-        page.goto(URL, wait_until="networkidle", timeout=60000)
+        page.goto(getattr(self, "url", URL), wait_until="networkidle", timeout=60000)
         (pasta / "pagina_inicial.html").write_text(page.content(), encoding="utf-8")
         for i in range(page.locator("select").count()):
             s = page.locator("select").nth(i)
