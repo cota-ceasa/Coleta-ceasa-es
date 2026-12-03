@@ -179,7 +179,11 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=not a.headed)
             browser_p = p
-            c = REGISTRO.get(a.discover) or INSPECAO.get(a.discover)
+            if a.discover.startswith("http"):
+                from .ceasas.web import InspecaoWeb
+                c = InspecaoWeb(a.discover)
+            else:
+                c = REGISTRO.get(a.discover) or INSPECAO.get(a.discover)
             if c is None:
                 raise SystemExit(f"sem coletor/inspeção '{a.discover}'. Disponíveis: {list(REGISTRO) + list(INSPECAO)}")
             c.discover(contexto(browser, **getattr(c, "contexto", {})).new_page(), SAIDA)
