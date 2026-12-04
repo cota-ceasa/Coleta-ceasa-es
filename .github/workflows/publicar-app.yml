@@ -26,7 +26,7 @@ jobs:
 
       - name: Usar os dados que já estão publicados
         run: |
-          curl -fsSL --retry 3 "https://cota-ceasa.github.io/Coleta-ceasa-es/dados.json?t=$(date +%s)" -o /tmp/dados.json
+          curl -fsSL --retry 3 "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dados.json?t=$(date +%s)" -o /tmp/dados.json
           python3 -c "import json; d = json.load(open('/tmp/dados.json')); assert d['itens'] and d['mercados']; print(len(d['itens']), 'itens,', len(d['mercados']), 'mercados, gerado em', d.get('gerado_em'))"
           cp /tmp/dados.json docs/dados.json
 

@@ -110,6 +110,10 @@
         .topo-titulo { color: #3BD777; }
         html.claro .topo-destaque { background-color: #12B24A; }
         html.claro .topo-titulo { color: #fff; }
+        /* recepção: microfone grande gravando também pulsa */
+        #ini-voz.ouvindo { background-color: #e11d48 !important; color: #fff !important; animation: pulso-voz 1.2s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { #btn-voz.ouvindo, #ini-voz.ouvindo { animation: none; } }
+        html.claro #ini-busca { background-color: #ffffff; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
@@ -124,7 +128,7 @@
     <header class="topo-destaque sticky top-0 z-30 shadow-md">
         <div class="px-4 h-16 flex items-center justify-between">
             <!-- Logo: losango + círculo da bandeira, com o cifrão como marca -->
-            <div class="flex items-center space-x-2.5 min-w-0">
+            <div class="flex items-center space-x-2.5 min-w-0 cursor-pointer" onclick="irInicio()" role="button" title="Início" aria-label="Ir para o início">
                 <svg viewBox="0 0 48 48" class="logo w-10 h-10 shrink-0" role="img" aria-label="Logo PREÇO À VI$TA">
                     <rect width="48" height="48" rx="12" fill="#FFDF00"/>
                     <path d="M9 33 L18 23 L25 29 L37 14" fill="none" stroke="#0B8A3B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -157,7 +161,41 @@
 
     <!-- Conteúdo Principal -->
     <main class="flex-1 w-full px-4 py-4">
-        <section id="vista-lista" class="space-y-4">
+        <!-- Recepção: tipo de produto, praça e busca (texto ou voz), tudo a um toque -->
+        <section id="vista-inicio" class="space-y-5">
+            <div>
+                <p id="ini-ola" class="text-slate-400 text-sm">Bem-vindo!</p>
+                <h2 class="text-[26px] font-black text-white leading-tight mt-0.5">Qual preço você quer ver hoje?</h2>
+                <p id="ini-data" class="text-xs text-slate-500 mt-1.5"><i class="fa-regular fa-calendar mr-1 text-ouro ico-campo"></i>Carregando cotações…</p>
+            </div>
+
+            <form class="relative" onsubmit="event.preventDefault(); buscarDoInicio()">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-ouro ico-campo"></i>
+                <input type="search" id="ini-busca" placeholder="Digite ou fale o produto" autocomplete="off" enterkeyhint="search" class="w-full bg-mata-900 border-2 border-mata-700 rounded-2xl pl-11 pr-16 py-4 text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:border-ouro">
+                <button type="button" id="ini-voz" onclick="vozDoInicio()" title="Buscar por voz" aria-label="Buscar por voz" class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-xl bg-ouro text-mata-950 flex items-center justify-center text-lg"><i class="fa-solid fa-microphone"></i></button>
+            </form>
+            <p id="ini-aviso" class="hidden -mt-3 px-1 text-xs text-slate-400" aria-live="polite"></p>
+
+            <div>
+                <h3 class="text-sm font-bold text-slate-300 mb-2">Tipo de produto</h3>
+                <div id="ini-tipos" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <div>
+                <div class="flex items-baseline justify-between gap-2 mb-2">
+                    <h3 class="text-sm font-bold text-slate-300">Praça</h3>
+                    <span id="ini-praca-nota" class="text-[11px] text-slate-500 text-right"></span>
+                </div>
+                <div id="ini-pracas" class="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="irLista()" class="bg-verde hover:bg-verde-escuro text-white font-bold rounded-2xl py-4 text-base"><i class="fa-solid fa-list mr-1.5"></i>Ver todos</button>
+                <button onclick="irFavoritos()" class="bg-mata-900 hover:bg-mata-800 border border-mata-700 text-white font-bold rounded-2xl py-4 text-base"><i class="fa-solid fa-star mr-1.5 text-ouro"></i>Favoritos</button>
+            </div>
+        </section>
+
+        <section id="vista-lista" class="hidden space-y-4">
         <!-- Filtros e busca: ficam presos logo abaixo do cabeçalho ao rolar a lista -->
         <div id="barra-filtros" class="flex flex-col items-stretch gap-3 sticky z-20 bg-mata-950 -mx-4 px-4 -mt-4 pt-4 pb-3 shadow-[0_8px_8px_-8px_rgba(0,0,0,.35)]" style="top: var(--topo, 72px)">
             <!-- Grupo de produtos e localidade: lado a lado, mesmo estilo -->
