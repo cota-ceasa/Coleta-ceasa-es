@@ -649,7 +649,8 @@ function abrirConfiguracoes() {
                 ${u ? `<p class="text-slate-400 text-sm">Conectado como</p>
                        <p class="text-xl font-bold text-white mt-0.5">${esc(u.nome)}</p>
                        <p class="text-sm text-slate-400">${esc(u.id)}</p>
-                       <button class="${BT} mt-4 border border-rose-400/40 text-rose-300 hover:bg-rose-500/10" onclick="Auth.sair()">Sair</button>`
+                       <button class="${BT} mt-4 border border-rose-400/40 text-rose-300 hover:bg-rose-500/10" onclick="Auth.sair()">Sair</button>
+                       <button class="w-full text-rose-300/80 hover:text-rose-300 underline py-3 text-sm" onclick="Auth.excluir()">Excluir minha conta</button>`
                      : `<p class="text-slate-200 font-semibold">Você não está conectado</p>
                        <p class="text-sm text-slate-400 mt-1 mb-4">Entre para guardar seus favoritos e preferências${Auth.nuvem ? ' em qualquer aparelho' : ' neste aparelho'}.</p>
                        <button class="${BT} bg-ouro text-mata-950 hover:bg-ouro-escuro" onclick="Auth.abrir('in')">Entrar</button>

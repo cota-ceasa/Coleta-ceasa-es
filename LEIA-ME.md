@@ -133,5 +133,9 @@ cliente entra com **celular e senha**, sem e-mail. Por trás, o Firebase usa um 
    para `docs/firebase-config.js` e preencher `WHATSAPP_SUPORTE`.
 
 - **Clientes**: Authentication → Usuários (o celular aparece no e-mail interno). Nome e favoritos: Firestore → `usuarios`.
+- **Excluir conta** (exigência da Play Store): o cliente faz sozinho em Configurações → *Excluir minha conta*
+  (pede a senha; apaga `usuarios/{celular}` e o acesso). Página pública para a ficha da loja:
+  `https://cota-ceasa.github.io/coleta-ceasa-es/excluir-conta.html` (pedido pelo WhatsApp para quem não tem acesso;
+  nesse caso, apague o usuário em Authentication e o documento em Firestore → `usuarios`).
 - **Esqueceu a senha** (chega pelo WhatsApp): Authentication → Usuários → procure `tel-<celular>` → ⋮ → **Excluir conta**.
   Peça para o cliente tocar em **Criar um acesso novo** com o mesmo celular. Os favoritos continuam.
