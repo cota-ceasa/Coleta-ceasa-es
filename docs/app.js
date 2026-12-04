@@ -657,6 +657,11 @@ function abrirConfiguracoes() {
                        <button class="w-full text-slate-300 underline py-3 text-sm" onclick="Auth.abrir('new')">Criar um acesso novo</button>`}
             </div>
 
+            <button class="w-full bg-mata-900 border border-mata-800 hover:bg-mata-800 rounded-2xl p-4 text-left flex items-center gap-3" onclick="abrirTour()">
+                <i class="fa-solid fa-hand-pointer text-ouro text-xl"></i>
+                <span><span class="block font-semibold text-white">Ver o tour do app</span><span class="block text-sm text-slate-400">Passo a passo de como consultar os preços.</span></span>
+            </button>
+
             <p class="text-xs text-slate-500">Dados: boletins diários do CEASA, atualizados em ${dados ? dataBR(dados.gerado_em.slice(0, 10)) : '—'}. ${Auth.nuvem ? 'Os acessos e favoritos ficam salvos na sua conta.' : 'Os acessos e favoritos ficam salvos só neste aparelho.'}</p>
         </div>`);
 }
