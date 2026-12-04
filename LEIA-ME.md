@@ -95,6 +95,12 @@ repetindo até zerar os pendentes. Teste: `discover = CWB`.
 Crie `coleta/ceasas/xx.py` herdando de `Coletor` (`datas()`, `capturar()`, `normalizar()`; veja `es.py`)
 e registre em `coleta/ceasas/__init__.py`. Ela aparece sozinha no seletor de localidade do app.
 
+## Agendamentos sempre ativos
+
+O GitHub desativa os agendamentos de repositórios públicos sem commits por 60 dias. O workflow
+**Manter repositório ativo** (`.github/workflows/manter-ativo.yml`) faz um commit pequeno no dia 1 de
+cada mês (arquivo `.github/atividade.txt`), para a coleta nunca parar sozinha.
+
 ## Se der erro
 
 - `formulário mudou` / `a lista de datas não carregou`: rode `discover` e confira `pagina.png`.
