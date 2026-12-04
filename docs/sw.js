@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cotacao-campo-v87';
+const CACHE_NAME = 'cotacao-campo-v88';
 
 // Arquivos do próprio app (mesma origem): falha em qualquer um cancela a instalação
 const LOCAL = [
