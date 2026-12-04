@@ -1,0 +1,27 @@
+name: Manter repositório ativo
+
+# O GitHub desativa os agendamentos (coleta, monitor) de repositórios públicos sem commits por
+# 60 dias. Uma vez por mês este workflow grava a data em .github/atividade.txt e faz um commit,
+# para a coleta automática nunca parar sozinha. Não mexe no app nem nos dados.
+on:
+  schedule:
+    - cron: "41 12 1 * *"   # dia 1 de cada mês, 09:41 de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Registrar atividade do mês
+        run: |
+          date -u +"%Y-%m-%d %H:%M UTC - commit mensal automático (mantém os agendamentos ativos)" > .github/atividade.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/atividade.txt
+          git commit -m "Atividade mensal (mantém os agendamentos do GitHub ativos)"
+          git push
