@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cotacao-campo-v86';
+const CACHE_NAME = 'cotacao-campo-v87';
 
 // Arquivos do próprio app (mesma origem): falha em qualquer um cancela a instalação
 const LOCAL = [
@@ -12,6 +12,7 @@ const LOCAL = [
   './comparar.js',
   './app.js',
   './voz.js',
+  './tour.js',
   './manifest.json',
   './dados.json',
   './icon-192.png',
