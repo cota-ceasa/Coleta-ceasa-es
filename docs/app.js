@@ -300,9 +300,10 @@ function renderizarGrid() {
     });
 
     const merc = ms.map(mercadoPor);
-    el('info-boletim').innerHTML = `<i class="fa-regular fa-calendar mr-1 text-ouro ico-campo"></i>` + (merc.length === 1
-        ? `Cotação mais recente: <strong class="text-slate-200">${dataBR(merc[0].data, true)}</strong>`
-        : `Cotação mais recente: ${merc.map(m => `<strong class="text-slate-200">${sig(m.id)}</strong> ${dataCurta(m.data)}`).join(' · ')}`);
+    // várias praças (ou favoritos): sem a lista de datas por praça, cada card já mostra a data quando é antiga
+    el('info-boletim').innerHTML = merc.length === 1
+        ? `<i class="fa-regular fa-calendar mr-1 text-ouro ico-campo"></i>Cotação mais recente: <strong class="text-slate-200">${dataBR(merc[0].data, true)}</strong>`
+        : '';
     el('filtros-lista').classList.toggle('hidden', apenasFavoritos);   // grupo e local não valem nos favoritos
     atualizarBotaoMercados();
     el('info-contagem').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'produto' : 'produtos'}`;
