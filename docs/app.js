@@ -27,10 +27,34 @@ let apenasFavoritos = false;
 let periodoDias = 30;           // abre em 1 mês
 let det = null;                 // { key, mercs } quando a tela de detalhe está aberta
 let scrollLista = 0;
+let mercadoEscolhido = false;   // a pessoa escolheu a praça na mão: o DDD deixa de mandar
+let vista = 'inicio';
+
+// ---------- praça padrão: capital do estado do DDD do telefone cadastrado ----------
+const DDD_UF = {};
+[['SP', '11-19'], ['RJ', '21,22,24'], ['ES', '27,28'], ['MG', '31-35,37,38'], ['PR', '41-46'], ['SC', '47-49'],
+ ['RS', '51,53-55'], ['DF', '61'], ['GO', '62,64'], ['TO', '63'], ['MT', '65,66'], ['MS', '67'], ['AC', '68'], ['RO', '69'],
+ ['BA', '71,73-75,77'], ['SE', '79'], ['PE', '81,87'], ['AL', '82'], ['PB', '83'], ['RN', '84'], ['CE', '85,88'], ['PI', '86,89'],
+ ['PA', '91,93,94'], ['AM', '92,97'], ['RR', '95'], ['AP', '96'], ['MA', '98,99']].forEach(([uf, faixas]) =>
+    faixas.split(',').forEach(f => { const [a, b = a] = f.split('-').map(Number); for (let d = a; d <= b; d++) DDD_UF[d] = uf; }));
+function dddDe(tel) {
+    let t = String(tel || '').replace(/\D/g, '');
+    if (t.length >= 12 && t.startsWith('55')) t = t.slice(2);   // +55
+    t = t.replace(/^0+/, '');
+    return t.length >= 10 ? +t.slice(0, 2) : null;
+}
+const ufDoTel = (tel) => DDD_UF[dddDe(tel)] || null;
+// id da praça da capital do estado do DDD (ou outra praça do estado); null se o estado não tem praça
+function mercadoDoTel(tel) {
+    const uf = ufDoTel(tel);
+    if (!uf || !dados) return null;
+    const doUf = dados.mercados.filter(m => ufDe(m) === uf);
+    return (doUf.find(ehCapital) || doUf[0] || {}).id || null;
+}
 
 // ---------- preferências (por usuário, ou do aparelho se não houver login) ----------
 function salvarPrefs() {
-    const p = { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0] };
+    const p = { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0], mEsc: mercadoEscolhido };
     if (Auth.usuario()) Auth.gravarPrefs(p); else gravarLS(LS_ANON, p);
 }
 function carregarPrefs() {
@@ -45,15 +69,21 @@ function carregarPrefs() {
         mercadosSel = dados.mercados.map(m => m.id).filter(id => mercadosSel.includes(id));   // ordem do site
         if (!mercadosSel.length) mercadosSel = [dados.mercados[0].id];
     }
+    // logado e sem escolha manual: abre na capital do estado do DDD
+    mercadoEscolhido = !!p.mEsc;
+    const u = Auth.usuario(), doTel = u && !mercadoEscolhido ? mercadoDoTel(u.tel) : null;
+    if (doTel) mercadosSel = [doTel];
 }
 // chamadas pelo auth.js
-function aoCriarUsuario() { return { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0] }; }
+function aoCriarUsuario() { return { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0], mEsc: false }; }
 function aoMudarUsuario() {
     carregarPrefs();
     apenasFavoritos = false;
+    if (dados) salvarPrefs();
     sincronizarUI();
     if (det) fecharDetalhe(true);
     renderizarGrid();
+    renderInicio();
 }
 
 function sincronizarUI() {
@@ -191,9 +221,11 @@ function aplicarMercados(ids) {
     const aviso = el('aviso-mercados');
     if (aviso) aviso.classList.toggle('hidden', mercadosSel.length > 0);
     if (!mercadosSel.length) { el('pop-mercados').querySelectorAll('input').forEach(c => { c.checked = false; }); return; }
+    mercadoEscolhido = true;
     salvarPrefs();
     atualizarBotaoMercados();
     renderizarGrid();
+    renderInicio();
 }
 function marcarTodosMercados(marcar) {
     if (!marcar && mercadosSel.length) mercadosAntes = mercadosSel.slice();
@@ -245,6 +277,7 @@ async function carregarDados() {
         salvarPrefs();
         sincronizarUI();
         renderizarGrid();
+        renderInicio();
     } catch (e) {
         console.error('Falha ao carregar dados.json', e);
         mostrarVazio('<i class="fa-solid fa-triangle-exclamation text-2xl text-ouro mb-3"></i>' +
@@ -252,6 +285,7 @@ async function carregarDados() {
             '<p class="text-sm mt-1">Verifique sua conexão e tente novamente.</p>' +
             '<button onclick="location.reload()" class="mt-4 bg-ouro text-mata-950 font-semibold px-4 py-2 rounded-xl text-sm">Tentar de novo</button>');
         el('info-boletim').textContent = 'Cotações indisponíveis';
+        el('ini-data').textContent = 'Cotações indisponíveis. Verifique sua conexão.';
     }
 }
 
@@ -416,6 +450,8 @@ function criarCard(item, ids, comLocal) {
 
 // ---------- detalhe (histórico no tempo) ----------
 function mostrarVista(qual) {
+    vista = qual;
+    el('vista-inicio').classList.toggle('hidden', qual !== 'inicio');
     el('vista-lista').classList.toggle('hidden', qual !== 'lista');
     el('vista-detalhe').classList.toggle('hidden', qual !== 'detalhe');
 }
@@ -444,7 +480,7 @@ function voltar() {
     if (history.state && history.state.det) history.back(); else fecharDetalhe();
 }
 window.addEventListener('popstate', () => {
-    if (!det) return;
+    if (!det) { if (vista === 'lista' && !(history.state && history.state.lista)) irInicio(true); return; }
     if (det.anual) fecharAnual(); else if (det.comp) fecharComparar(); else fecharDetalhe();   // análise/comparação -> volta ao detalhe
 });
 
@@ -608,6 +644,7 @@ function toggleFavorito(chave) {
 function toggleFiltroFavoritos() {
     fecharMercados();
     if (det) fecharDetalhe(true);
+    if (vista === 'inicio') return irFavoritos();
     apenasFavoritos = !apenasFavoritos;
     renderizarGrid();
 }
@@ -630,6 +667,103 @@ function alternarPracaDetalhe(id) {
     renderDetalhe();
 }
 function filtrarProdutos() { if (typeof mostrarVoz === 'function') mostrarVoz(''); renderizarGrid(); }
+
+// ---------- recepção ----------
+// tipos de produto: mesmos do filtro da lista (ícone, nome curto)
+function tiposDoFiltro() {
+    return Array.from(el('select-categoria').options).filter(o => o.value !== 'todos').map(o => {
+        const [ico, ...resto] = o.textContent.trim().split(' ');
+        return { g: o.value, ico, nome: resto.join(' ').replace(' e tubérculos', '') };
+    });
+}
+function renderInicio() {
+    const u = Auth.usuario();
+    el('ini-ola').textContent = u ? `Olá, ${u.nome.trim().split(/\s+/)[0]}!` : 'Bem-vindo!';
+    const ms = dados ? mercadosSel : [];
+    const qtd = g => dados.itens.filter(i => i.g === g && ms.some(id => i.m[id]) && ms.some(id => i.m[id] && !frescor(i, id).muitoVelho)).length;
+    // só os tipos que têm produto nas praças escolhidas
+    el('ini-tipos').innerHTML = tiposDoFiltro().map(t => ({ ...t, n: dados ? qtd(t.g) : null })).filter(t => t.n !== 0).map(t => `
+        <button data-act="tipo" data-arg="${t.g}" class="bg-mata-900 border border-mata-700 hover:border-ouro rounded-2xl py-3 px-1 flex flex-col items-center gap-0.5 min-h-[86px] transition-colors">
+            <span class="text-2xl leading-none" aria-hidden="true">${t.ico}</span>
+            <span class="text-[13px] font-bold text-white leading-tight mt-1 text-center">${esc(t.nome)}</span>
+            ${t.n != null ? `<span class="text-[11px] text-slate-500">${t.n} ${t.n === 1 ? 'item' : 'itens'}</span>` : ''}
+        </button>`).join('');
+    if (!dados) return;
+    const m0 = mercadoPor(ms[0]);
+    el('ini-data').innerHTML = `<i class="fa-regular fa-calendar mr-1 text-ouro ico-campo"></i>Cotação mais recente: <strong class="text-slate-300">${dataBR(m0.data, true)}</strong>`;
+    // praças: as escolhidas primeiro, depois as capitais (por região); "Outras" abre o seletor completo
+    const caps = [];
+    mercadosPorRegiao().forEach(r => r.estados.forEach(e => { const c = e.mercados.find(ehCapital) || e.mercados[0]; if (c) caps.push(c.id); }));
+    const ids = [...ms, ...caps.filter(id => !ms.includes(id))];
+    el('ini-pracas').innerHTML = ids.map(id => {
+        const on = ms.includes(id), m = mercadoPor(id);
+        return `<button data-act="praca" data-arg="${esc(id)}" aria-pressed="${on}" title="${esc(comEstado(m.nome))}" class="flex-none flex items-center gap-1.5 px-4 py-2.5 rounded-full border text-sm font-semibold whitespace-nowrap transition-colors ${on ? 'bg-ouro text-mata-950 border-ouro' : 'bg-mata-900 text-slate-200 border-mata-700 hover:border-verde/60'}">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${esc(cidade(id))}${on ? ' <i class="fa-solid fa-check text-xs"></i>' : ''}</button>`;
+    }).join('') + (dados.mercados.length > ids.length ? `<button data-act="outras-pracas" class="flex-none px-4 py-2.5 rounded-full border border-mata-700 bg-mata-900 text-sm font-semibold text-slate-300 whitespace-nowrap">Outras praças <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i></button>` : '');
+    // de onde veio a praça
+    const uf = u ? ufDoTel(u.tel) : null;
+    el('ini-praca-nota').textContent = !u || !uf || mercadoEscolhido ? ''
+        : mercadoDoTel(u.tel) ? `Pelo seu DDD (${dddDe(u.tel)})` : `Ainda sem praça em ${estado(uf)}`;
+}
+function irLista() {
+    if (det) fecharDetalhe(true);
+    if (vista === 'inicio') history.pushState({ lista: 1 }, '');
+    mostrarVista('lista');
+    renderizarGrid();
+    window.scrollTo(0, 0);
+}
+function irInicio(doVoltar) {
+    fecharMercados();
+    if (det) { det = null; }
+    if (!doVoltar && history.state && (history.state.lista || history.state.det)) history.replaceState(null, '');
+    apenasFavoritos = false;
+    if (typeof pararVoz === 'function') pararVoz();
+    mostrarVista('inicio');
+    renderInicio();
+    window.scrollTo(0, 0);
+}
+function limparBusca() {
+    el('input-busca').value = '';
+    if (typeof mostrarVoz === 'function') mostrarVoz('');
+}
+function escolherTipo(g) {
+    apenasFavoritos = false;
+    categoriaAtual = g;
+    el('select-categoria').value = g;
+    limparBusca();
+    irLista();
+}
+function irFavoritos() {
+    apenasFavoritos = true;
+    categoriaAtual = 'todos';
+    el('select-categoria').value = 'todos';
+    limparBusca();
+    irLista();
+}
+function buscarDoInicio() {
+    apenasFavoritos = false;
+    categoriaAtual = 'todos';
+    el('select-categoria').value = 'todos';
+    limparBusca();
+    el('input-busca').value = el('ini-busca').value.trim();
+    el('ini-busca').blur();
+    irLista();
+}
+// microfone da recepção: abre a lista e já começa a ouvir (a fala vira produto, praça e tipo, como no voz.js)
+function vozDoInicio() {
+    if (typeof Reconhecedor === 'undefined' || !Reconhecedor) {
+        const a = el('ini-aviso');
+        a.innerHTML = '<i class="fa-solid fa-microphone-slash mr-1"></i> Este navegador não reconhece fala. Toque no campo e use o microfone do teclado do celular.';
+        a.classList.remove('hidden');
+        el('ini-busca').focus();
+        return;
+    }
+    if (!dados) return;
+    apenasFavoritos = false;
+    irLista();
+    buscarPorVoz();
+}
+function pracaDoInicio(id) { aplicarMercados([id]); }
 
 // ---------- conta e configurações ----------
 function abrirModalAuth(aba) {
@@ -687,6 +821,9 @@ document.addEventListener('click', (e) => {
                     <button onclick="fecharFolha()" class="mt-5 w-full bg-ouro text-mata-950 font-bold py-3 rounded-xl">Fechar</button>
                 </div>
             </div>`); break;
+        case 'tipo': escolherTipo(arg); break;
+        case 'praca': pracaDoInicio(arg); break;
+        case 'outras-pracas': e.stopPropagation(); apenasFavoritos = false; irLista(); setTimeout(() => abrirMercados({ stopPropagation() {} }), 0); break;
         case 'per': periodoDias = +arg; Graf.zoomH = null; renderDetalhe(); break;
     }
 });
@@ -701,4 +838,6 @@ if ('serviceWorker' in navigator) {
 Auth.restaurar();
 carregarPrefs();
 sincronizarUI();
+mostrarVista('inicio');
+renderInicio();
 carregarDados();
