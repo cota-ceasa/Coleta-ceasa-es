@@ -49,6 +49,34 @@ async function hashSenha(sal, senha) {
     return sha256js(txt);
 }
 
+// Telas de exclusão de conta (usadas pelo login local e pelo da nuvem)
+function telaExcluir(erro, ocupado) {
+    const INPUT = 'w-full bg-mata-950 border border-mata-700 rounded-xl px-4 py-3 text-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-400 mb-4';
+    return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
+                <span class="font-bold text-white">Excluir minha conta</span>
+                <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="px-5 py-6">
+                <p class="text-slate-200 text-base">Isto apaga <b>de vez</b> o seu cadastro: nome, celular, favoritos e preferências.
+                   Não dá para desfazer. Os preços do app continuam disponíveis sem entrar.</p>
+                ${erro ? `<div role="alert" class="bg-rose-500/15 text-rose-300 rounded-xl px-3 py-2.5 text-base mt-4">${esc(erro)}</div>` : ''}
+                <label class="block text-base text-slate-300 mt-5 mb-1.5" for="xpw">Para confirmar, digite a sua senha</label>
+                <input id="xpw" type="password" class="${INPUT}" autocomplete="current-password" onkeydown="if(event.key==='Enter')Auth.excluirConfirmar()">
+                <button class="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl py-4 text-lg disabled:opacity-60" onclick="Auth.excluirConfirmar()"${ocupado ? ' disabled' : ''}>
+                    ${ocupado ? '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Excluindo…' : 'Excluir minha conta'}</button>
+                <button class="w-full text-slate-300 underline py-3 text-base" onclick="abrirConfiguracoes()">Cancelar</button>
+            </div>`;
+}
+function telaExcluida() {
+    return `<div class="flex items-center justify-between px-4 h-14 border-b border-mata-800 bg-mata-900 sticky top-0">
+                <span class="font-bold text-white">Conta excluída</span>
+                <button onclick="fecharFolha()" aria-label="Fechar" class="text-slate-400 hover:text-white p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="px-5 py-6"><p class="text-slate-200 text-base">Pronto: o seu cadastro foi apagado. Você pode continuar usando o app sem entrar,
+                ou criar um acesso novo quando quiser.</p>
+                <button class="w-full bg-ouro text-mata-950 font-bold rounded-xl py-4 text-lg mt-5" onclick="fecharFolha()">Fechar</button></div>`;
+}
+
 const AuthLocal = (() => {
     const K_USERS = 'cc-users', K_SESS = 'cc-sess';
     let usuario = null;                       // { id, nome } quando logado
@@ -173,6 +201,20 @@ const AuthLocal = (() => {
             gravarLS(K_SESS, null);
             fecharFolha();
             aoMudarUsuario();
+        },
+
+        // exclusão da conta (exigência da Play Store): pede a senha e apaga o cadastro deste aparelho
+        excluir() { abrirFolha(telaExcluir('', false)); },
+        async excluirConfirmar() {
+            if (!usuario) return;
+            const pw = el('xpw').value, u = usuarios(), id = usuario.id;
+            if (!u[id] || await hashSenha(u[id].salt, pw) !== u[id].hash) return abrirFolha(telaExcluir('Senha incorreta.', false));
+            delete u[id];
+            gravarLS(K_USERS, u);
+            usuario = null;
+            gravarLS(K_SESS, null);
+            aoMudarUsuario();
+            abrirFolha(telaExcluida());
         },
 
         // restaura a sessão salva neste aparelho
@@ -357,6 +399,32 @@ const AuthNuvem = (() => {
             fecharFolha();
             aoMudarUsuario();
             try { const { auth } = await pronto(); await auth.signOut(); } catch { /* já saiu localmente */ }
+        },
+
+        // exclusão da conta (exigência da Play Store): confirma a senha, apaga o cadastro no Firestore
+        // (usuarios/{celular}) e o acesso no Firebase Authentication
+        excluir() { abrirFolha(telaExcluir('', false)); },
+        async excluirConfirmar() {
+            if (!usuario || ocupado) return;
+            const pw = el('xpw').value, tel = usuario.tel;
+            if (!pw) return abrirFolha(telaExcluir('Digite a sua senha.', false));
+            ocupado = true; abrirFolha(telaExcluir('', true));
+            try {
+                const { auth } = await pronto();
+                const user = auth.currentUser;
+                if (!user) throw { code: 'auth/user-not-found' };
+                await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(emailDe(tel), pw));
+                await docUsuario(tel).delete();
+                await user.delete();
+                clearTimeout(timer);
+                usuario = null; prefs = {}; ocupado = false;
+                guardarSessao();
+                aoMudarUsuario();
+                abrirFolha(telaExcluida());
+            } catch (e) {
+                ocupado = false;
+                abrirFolha(telaExcluir(traduzir(e), false));
+            }
         },
 
         restaurar() {
