@@ -236,11 +236,8 @@ const Graf = {
         const svg = this.svgA();   // calcula this.estA (escalas) antes do texto do dia
         const zoom = !!ANUAL.zoom;
         const bt = 'w-8 h-8 rounded-lg border border-mata-700 text-slate-200 hover:bg-mata-800 flex items-center justify-center text-sm transition-colors';
-        let o = `<div class="flex flex-wrap gap-1.5 mb-2" role="group" aria-label="Anos no gráfico">${A.anos.map((a, k) => {
-            const on = !ocultos.has(a);
-            return `<button data-act="anual-ano" data-arg="${a}" aria-pressed="${on}" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-bold transition-colors ${on ? 'border-mata-700 text-slate-200' : 'border-mata-800 text-slate-500 line-through'}" style="opacity:${on ? opAno(k) : 0.6}"><span class="w-3 rounded-full" style="background:${corAno(k)};height:${espAno(k)}px"></span>${a}</button>`;
-        }).join('')}</div>`;
-        o += `<div class="flex items-center justify-end gap-1 mb-2" role="group" aria-label="Zoom do gráfico">
+        // os anos aparecem uma vez só: no quadro de leitura abaixo, onde cada ano com seu preço liga/desliga a linha
+        let o = `<div class="flex items-center justify-end gap-1 mb-2" role="group" aria-label="Zoom do gráfico">
                 <span class="text-[11px] text-slate-500 mr-auto">Zoom: pinça, Ctrl+roda ou botões</span>
                 ${zoom ? `<button onclick="Graf.zoomA('esq')" class="${bt}" aria-label="Voltar no tempo"><i class="fa-solid fa-chevron-left"></i></button>
                 <button onclick="Graf.zoomA('dir')" class="${bt}" aria-label="Avançar no tempo"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
@@ -347,12 +344,16 @@ const Graf = {
         const c = this.estA, A = c.A;
         const d = new Date(A.atual, 0, 1 + 7 * w, 12);
         const p = c.proj.find(q => q.w === w);
-        const itens = c.vis.map(({ a, k }) => {
+        // cada ano é um botão: toque mostra/esconde a linha (escondido fica riscado e apagado)
+        const itens = A.anos.map((a, k) => {
+            const on = !ANUAL.ocultos.has(a);
             const v = a === A.atual && w > 51 ? null : c.val(a, w);
-            return `<span class="inline-flex items-center gap-1 text-sm" style="opacity:${opAno(k)}"><span class="w-2 h-2 rounded-full" style="background:${corAno(k)}"></span><span class="text-slate-400 text-xs font-semibold">${a}</span><b class="text-white">${v != null ? preco(v) : '–'}</b></span>`;
+            return `<button type="button" data-act="anual-ano" data-arg="${a}" aria-pressed="${on}" aria-label="${on ? 'Esconder' : 'Mostrar'} ${a} no gráfico"
+                class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-full border text-sm select-none transition-colors ${on ? 'border-mata-700' : 'border-mata-800 line-through'}"
+                style="opacity:${on ? opAno(k) : 0.45};-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><span class="w-2.5 h-2.5 rounded-full" style="background:${on ? corAno(k) : 'transparent'};border:2px solid ${corAno(k)}"></span><span class="text-slate-400 text-xs font-semibold">${a}</span><b class="${on ? 'text-white' : 'text-slate-500'}">${v != null ? preco(v) : '–'}</b></button>`;
         });
         if (p && !ANUAL.ocultos.has(A.atual)) itens.push(`<span class="inline-flex items-center gap-1 text-sm"><span class="text-ouro text-xs font-bold">previsão</span><b class="text-white">${preco(p.v)}</b><span class="text-[11px] text-slate-500">(${preco(p.lo)}–${preco(p.hi)})</span></span>`);
-        return `<div class="text-xs text-slate-400 mb-1">Semana de ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} · R$</div><div class="flex flex-wrap gap-x-3 gap-y-1">${itens.join('')}</div>`;
+        return `<div class="text-xs text-slate-400 mb-1">Semana de ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} · R$</div><div class="flex flex-wrap gap-1.5" role="group" aria-label="Anos no gráfico">${itens.join('')}</div>`;
     },
 
     // semana sob a posição X da tela
