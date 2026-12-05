@@ -228,19 +228,8 @@
         <p>2026 PREÇO À VI<span class="text-ouro logo-cifrao">$</span>TA</p>
     </footer>
 
-    <!-- Banner de patrocínio: fixo na parte inferior da tela (vira o anúncio do AdSense quando anuncios.js estiver configurado) -->
-    <div id="rodape-patrocinio" class="sticky bottom-0 z-30 bg-ouro text-mata-950 text-xs font-semibold py-2.5 px-4 shadow-[0_-4px_12px_rgba(0,0,0,0.4)]">
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="bg-verde text-white text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded shrink-0">Patrocinado</span>
-                <span class="leading-tight">Insumos Agrícolas &amp; Adubos – descontos para feirantes e produtores!</span>
-            </div>
-            <a href="#" class="inline-flex items-center gap-1 font-bold underline hover:opacity-80 transition-opacity whitespace-nowrap shrink-0">
-                <span>Ofertas</span>
-                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-            </a>
-        </div>
-    </div>
+    <!-- Rodapé de anúncio do Google AdSense (anuncios.js): fica oculto quando não há anúncio para mostrar -->
+    <div id="rodape-patrocinio" class="hidden sticky bottom-0 z-30 bg-mata-900 border-t border-mata-800 py-1 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.4)]" style="min-height:62px"></div>
 
     <script src="util.js"></script>
     <script src="grafico.js"></script>
