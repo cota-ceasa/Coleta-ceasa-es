@@ -228,8 +228,8 @@
         <p>2026 PREÇO À VI<span class="text-ouro logo-cifrao">$</span>TA</p>
     </footer>
 
-    <!-- Banner de patrocínio: fixo na parte inferior da tela -->
-    <div class="sticky bottom-0 z-30 bg-ouro text-mata-950 text-xs font-semibold py-2.5 px-4 shadow-[0_-4px_12px_rgba(0,0,0,0.4)]">
+    <!-- Banner de patrocínio: fixo na parte inferior da tela (vira o anúncio do AdSense quando anuncios.js estiver configurado) -->
+    <div id="rodape-patrocinio" class="sticky bottom-0 z-30 bg-ouro text-mata-950 text-xs font-semibold py-2.5 px-4 shadow-[0_-4px_12px_rgba(0,0,0,0.4)]">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="bg-verde text-white text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded shrink-0">Patrocinado</span>
@@ -256,6 +256,7 @@
     <script src="app.js"></script>
     <script src="voz.js"></script>
     <script src="tour.js"></script>
+    <script src="anuncios.js"></script>
     <script>
         function aplicarIconeTema() {
             const claro = document.documentElement.classList.contains('claro');
