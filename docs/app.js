@@ -104,12 +104,21 @@ function mercadosPorRegiao() {
 }
 
 function montarMercados() {
-    const linha = m => `
-            <label class="flex items-center gap-2.5 pl-5 pr-3 py-2 rounded-lg hover:bg-mata-800 cursor-pointer text-sm text-slate-200">
+    const linha = m => {
+        const nome = ufDe(m) ? nomeCurto(m).replace(/\s*\([^)]*\)\s*$/, '') : nomeCurto(m), p = periodicidade(m);
+        return `<div>
+            <label class="flex items-center gap-2.5 pl-5 pr-1 py-1 rounded-lg hover:bg-mata-800 cursor-pointer text-sm text-slate-200">
                 <input type="checkbox" value="${esc(m.id)}" onchange="marcarMercado(this)" class="w-4 h-4 accent-[#FFDF00] shrink-0">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${corMercado(m.id)}"></span>
-                <span class="truncate">${esc(ufDe(m) ? nomeCurto(m).replace(/\s*\([^)]*\)\s*$/, '') : nomeCurto(m))}</span>${ehCapital(m) ? '<span class="ml-auto text-[10px] font-semibold text-ouro ico-campo uppercase shrink-0">capital</span>' : ''}
-            </label>`;
+                <span class="truncate">${esc(nome)}</span>${p.rot !== 'diária' ? `<span class="text-[10px] font-semibold text-slate-400 shrink-0">${p.rot}</span>` : ''}${ehCapital(m) ? '<span class="ml-auto text-[10px] font-semibold text-ouro ico-campo uppercase shrink-0">capital</span>' : ''}
+                <button type="button" onclick="notaPraca(event, '${esc(m.id)}')" aria-expanded="false" aria-controls="nota-${esc(m.id)}"
+                    aria-label="Periodicidade dos preços de ${esc(nome)}" title="Periodicidade"
+                    class="${ehCapital(m) ? '' : 'ml-auto'} w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-slate-400 hover:text-ouro">
+                    <i class="fa-regular fa-circle-question"></i></button>
+            </label>
+            <p id="nota-${esc(m.id)}" class="hidden ml-11 mr-3 mb-1.5 px-2.5 py-1.5 rounded-lg bg-mata-800 text-[11px] leading-snug text-slate-300">${p.txt}</p>
+        </div>`;
+    };
     // Cada estado mostra só a capital; as outras praças ficam atrás da setinha (expande/recolhe)
     const blocoEstado = e => {
         const caps = e.mercados.filter(ehCapital);
@@ -140,6 +149,28 @@ function montarMercados() {
             ${r.estados.map(blocoEstado).join('')}`).join('')}
         </div>
         <button onclick="fecharMercados()" class="w-full mt-1 bg-ouro text-mata-950 font-bold rounded-lg py-2 text-sm">Pronto</button>`;
+}
+// Periodicidade de cada praça, deduzida das datas dos boletins (serve para qualquer praça nova)
+function periodicidade(m) {
+    const ds = (m.datas || []).slice(-13), dia = iso => { const [a, b, c] = iso.split('-').map(Number); return Date.UTC(a, b - 1, c) / 864e5; };
+    const gaps = ds.slice(1).map((d, i) => dia(d) - dia(ds[i])).sort((a, b) => a - b);
+    const med = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    const h = new Date(), hoje = dia(`${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`);
+    const ha = Math.round(hoje - dia(m.data));
+    const ultimo = `Último boletim: ${dataBR(m.data, true)}${ha > 1 ? ` (há ${ha} dias)` : ha === 1 ? ' (ontem)' : ' (hoje)'}.`;
+    if (med == null) return { rot: 'diária', txt: ultimo };
+    if (med <= 3) return { rot: 'diária', txt: `Preços diários, nos dias de mercado (em geral, de segunda a sexta). ${ultimo}` };
+    if (med <= 8) return { rot: 'semanal', txt: `Preços semanais: a praça publica um boletim por semana, não um por dia. ${ultimo}` };
+    return { rot: 'irregular', txt: `Publicação irregular: em média um boletim a cada ${med} dias. ${ultimo}` };
+}
+function notaPraca(ev, id) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const n = el('nota-' + id), b = ev.currentTarget;
+    if (!n) return;
+    const abrir = n.classList.contains('hidden');
+    n.classList.toggle('hidden', !abrir);
+    b.setAttribute('aria-expanded', abrir);
 }
 // estados com as praças do interior abertas no seletor de locais
 const UF_ABERTAS = new Set();
@@ -497,7 +528,7 @@ function renderDetalhe() {
         <div>
             <h2 class="text-2xl font-bold text-white leading-tight">${esc(it.p)}${detalhe ? ` <span class="font-semibold text-slate-300">${esc(detalhe)}</span>` : ''}</h2>
             <p class="text-sm text-slate-400 mt-1">${esc(sub)}</p>
-            <p class="text-xs text-slate-500 mt-0.5">Cotação de ${dataBR(merc.data, true)}${m.dt ? ` · última cotação deste item: ${dataBR(m.dt)}` : ''}</p>
+            <p class="text-xs text-slate-500 mt-0.5">Cotação de ${dataBR(merc.data, true)}${m.dt ? ` · última cotação deste item: ${dataBR(m.dt)}` : ''}${periodicidade(merc).rot !== 'diária' ? ` · <b class="text-ouro">boletim ${periodicidade(merc).rot}</b>` : ''}</p>
         </div>
 
         ${botoesPracas(it)}
