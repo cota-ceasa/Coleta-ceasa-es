@@ -116,6 +116,7 @@ class InspecaoProhort:
 # O arquivo é grande: é baixado UMA vez por execução e só as linhas das praças daqui ficam.
 # ---------------------------------------------------------------------------------------------
 import datetime as _dt
+import time
 import urllib.request as _ur
 
 from ..padronizar import cotacao as _cotacao
@@ -185,9 +186,17 @@ def _arquivo(desde):
     """Baixa e lê o arquivo uma vez por execução (de novo só se pedirem datas mais antigas)."""
     if _ARQ["desde"] is None or desde < _ARQ["desde"]:
         req = _ur.Request(URL_TXT, headers={"User-Agent": "Mozilla/5.0"})
-        with _ur.urlopen(req, timeout=900) as r:
+        limite = time.time() + 20 * 60   # o download inteiro não passa de 20 min (antes podia travar a coleta)
+
+        def linhas(r):
+            for n, raw in enumerate(r):
+                if n % 20000 == 0 and time.time() > limite:
+                    raise RuntimeError("download do Prohort passou de 20 min; fica para a próxima coleta")
+                yield raw
+
+        with _ur.urlopen(req, timeout=60) as r:   # 60 s sem receber nada = falha (antes: 15 min)
             next(r)   # cabeçalho
-            _ARQ["dados"] = ler_prohort(r, desde, [p[3] for p in PRACAS_PROHORT])
+            _ARQ["dados"] = ler_prohort(linhas(r), desde, [p[3] for p in PRACAS_PROHORT])
         _ARQ["desde"] = desde
     return _ARQ["dados"]
 

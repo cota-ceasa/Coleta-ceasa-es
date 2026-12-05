@@ -121,6 +121,8 @@ jobs:
 
       - name: Coletar boletins
         if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+        # trava de segurança: o passo para antes do limite do job e libera a fila das próximas coletas
+        timeout-minutes: ${{ (inputs.limite_min != '' && inputs.limite_min != null || github.event.schedule == '17 6 * * *') && 345 || 110 }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PYTHONUNBUFFERED: "1"
