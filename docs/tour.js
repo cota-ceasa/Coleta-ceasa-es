@@ -60,6 +60,8 @@
           txt: 'Toque na estrela dos produtos que você compra sempre.' },
         { alvo: () => el('btn-fav-header'), tit: 'Seus favoritos num toque',
           txt: 'Aqui aparecem só os produtos com estrela, de todas as praças.' },
+        typeof alternarTema === 'function' && el('btn-tema') && { alvo: () => el('btn-tema'), tit: 'Fundo claro ou escuro',
+          txt: 'Toque aqui para trocar o fundo. O escuro descansa a vista de madrugada; o claro fica melhor no sol.', demo: piscarTema },
         { alvo: () => el('btn-conta'), tit: 'Entre com seu celular',
           txt: 'Assim seus favoritos ficam guardados. Pronto, agora é com você!' }
     ].filter(Boolean);
@@ -73,8 +75,17 @@
         c.value = '';
         [...palavra].forEach((_, i) => timers.push(setTimeout(() => { c.value = palavra.slice(0, i + 1); filtrarProdutos(); }, calmo ? 0 : 900 + i * 170)));
     }
+    // demonstração: troca o fundo e volta, para a pessoa ver os dois (termina no tema que ela usava)
+    let trocasTema = 0;
+    function piscarTema() {
+        const t = (ms) => timers.push(setTimeout(() => { alternarTema(); trocasTema++; }, calmo ? 0 : ms));
+        t(1000);
+        t(2800);
+    }
     function desfazerDemo() {
         timers.forEach(clearTimeout); timers = [];
+        if (trocasTema % 2) alternarTema();   // saiu no meio: volta ao tema de antes
+        trocasTema = 0;
         if (buscaAntes !== null) { el('input-busca').value = buscaAntes; buscaAntes = null; filtrarProdutos(); }
     }
 
