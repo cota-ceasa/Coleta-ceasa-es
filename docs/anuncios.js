@@ -6,8 +6,8 @@
 // e no máximo 1 vez a cada 30 s (evita anúncio que some antes de ser visto).
 //
 // PARA LIGAR: preencha CLIENTE (ca-pub-...) e SLOT com os dados do bloco de anúncio criado no AdSense.
-// Vazio = continua o patrocinado fixo do rodapé. Se o Google não tiver anúncio para mostrar
-// (status "unfilled"), o patrocinado fixo volta no lugar.
+// Vazio = sem rodapé. Se o Google não tiver anúncio para mostrar (status "unfilled", bloqueador
+// ou falha ao carregar), o rodapé some.
 // Depende de: util.js, app.js (carregados antes)
 (() => {
     const ADSENSE = {
@@ -20,19 +20,15 @@
 
     const rodape = el('rodape-patrocinio');
     if (!rodape || !ADSENSE.CLIENTE || !ADSENSE.SLOT) return;
-    const fixo = rodape.innerHTML;   // patrocinado atual: reserva quando não houver anúncio
 
     // carrega a biblioteca do AdSense uma vez
     const s = document.createElement('script');
     s.async = true;
     s.crossOrigin = 'anonymous';
+    s.onerror = () => esconder();
     s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADSENSE.CLIENTE)}`;
     document.head.appendChild(s);
 
-    // espaço com altura fixa: a tela não "pula" quando o anúncio chega
-    rodape.classList.remove('py-2.5', 'px-4');
-    rodape.classList.add('py-1', 'px-2');
-    rodape.style.minHeight = '62px';
 
     let ultimo = 0, gesto = 0, timerBusca = null, timerVazio = null;
     ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { gesto = Date.now(); }, { capture: true, passive: true }));
@@ -40,22 +36,23 @@
     function mostrar() {
         ultimo = Date.now();
         clearTimeout(timerVazio);
+        rodape.classList.remove('hidden');   // altura reservada no HTML: a tela não "pula" quando o anúncio chega
         rodape.innerHTML = `
             <div class="flex items-center justify-center gap-2">
                 <span class="text-[9px] uppercase tracking-wider font-bold opacity-70 [writing-mode:vertical-rl] rotate-180">Publicidade</span>
                 <ins class="adsbygoogle" style="display:inline-block;width:320px;height:50px"
                      data-ad-client="${esc(ADSENSE.CLIENTE)}" data-ad-slot="${esc(ADSENSE.SLOT)}"${ADSENSE.TESTE ? ' data-adtest="on"' : ''}></ins>
             </div>`;
-        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { voltarFixo(); return; }
-        // sem anúncio do Google (ou bloqueador): volta o patrocinado fixo
+        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { esconder(); return; }
+        // sem anúncio do Google (ou bloqueador): o rodapé some
         timerVazio = setTimeout(() => {
             const ins = rodape.querySelector('ins.adsbygoogle');
-            if (!ins || ins.dataset.adStatus === 'unfilled' || !ins.dataset.adsbygoogleStatus) voltarFixo();
+            if (!ins || ins.dataset.adStatus === 'unfilled' || !ins.dataset.adsbygoogleStatus) esconder();
         }, 4000);
     }
-    function voltarFixo() {
-        rodape.classList.add('py-2.5', 'px-4');
-        rodape.innerHTML = fixo;
+    function esconder() {
+        rodape.classList.add('hidden');
+        rodape.innerHTML = '';
     }
 
     // troca só por ação do cliente, com a tela visível, fora do tour e respeitando o intervalo
