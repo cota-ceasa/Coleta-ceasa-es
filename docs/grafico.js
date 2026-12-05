@@ -245,7 +245,7 @@ const Graf = {
                 <button onclick="Graf.zoomA('menos')" class="${bt}" aria-label="Afastar"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
                 ${zoom ? `<button onclick="Graf.zoomA('tudo')" class="${bt}" aria-label="Ver tudo"><i class="fa-solid fa-expand"></i></button>` : ''}
         </div>
-        <div id="ga-info" aria-live="polite" class="min-h-[44px]">${this.infoA(this.estA.wPadrao)}</div>`;
+        <div id="ga-info" aria-live="polite" class="min-h-[24px] mb-1">${this.infoA(this.estA.wPadrao)}</div>`;
         o += `<div id="ga-wrap" style="touch-action:pan-y;cursor:crosshair" onpointerdown="Graf.gDown(event)" onpointermove="Graf.gMove(event)" onpointerup="Graf.gUp(event)" onpointercancel="Graf.gUp(event)" onpointerleave="Graf.gSair(event)" onwheel="Graf.gRoda(event)">${svg}</div>`;
         return o;
     },
@@ -286,7 +286,7 @@ const Graf = {
         const x = (w) => ml + (w - wIni) * (W - ml - mr) / (wFim - wIni);
         const y = (v) => H - mb - (v - mn) / (mx - mn) * (H - mb - mt);
         const wPadrao = Math.max(Math.ceil(wIni), Math.min(Math.floor(wFim), A.w0));
-        this.estA = { A, vis, proj, W, ml, mr, x, y, wMax, wIni, wFim, bIni, bFim, wPadrao, val };
+        this.estA = { A, vis, proj, W, H, ml, mr, mt, mb, x, y, wMax, wIni, wFim, bIni, bFim, wPadrao, val };
 
         let o = `<svg id="ga-svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="Preço semanal de cada ano sobreposto">`;
         o += `<defs><clipPath id="ga-clip"><rect x="${ml}" y="0" width="${W - ml - mr}" height="${H - mb + 2}"/></clipPath></defs>`;
@@ -336,24 +336,38 @@ const Graf = {
             });
         });
         o += '</g>';
-        o += `<line id="ga-lin" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="#94a3b8" stroke-dasharray="3 3" visibility="hidden"/>`;
+        o += `<line id="ga-lin" x1="${x(wPadrao).toFixed(1)}" x2="${x(wPadrao).toFixed(1)}" y1="${mt}" y2="${H - mb}" stroke="#94a3b8" stroke-dasharray="3 3"/>`;
+        // o ano e o preço de cada linha aparecem DENTRO do gráfico, ao lado da linha, na semana escolhida
+        o += `<g id="ga-rot">${this.rotulosA(wPadrao)}</g>`;
         return o + '</svg>';
+    },
+
+    // rótulos 'ano preço' ao lado de cada linha na semana w (sem sobrepor: afasta os que ficam muito perto)
+    rotulosA(w) {
+        const c = this.estA, A = c.A, X = c.x(w);
+        const pts = c.vis.map(({ a, k }) => ({ a, k, v: a === A.atual && w > 51 ? null : c.val(a, w) }))
+            .filter(p => p.v != null).map(p => ({ ...p, py: c.y(p.v), ly: c.y(p.v) }))
+            .sort((p, q) => p.py - q.py);
+        const passo = 13, topo = c.mt + 9, fundo = c.H - c.mb - 2;
+        pts.forEach((p, i) => { if (i && p.ly < pts[i - 1].ly + passo) p.ly = pts[i - 1].ly + passo; });
+        const excesso = pts.length ? pts[pts.length - 1].ly - fundo : 0;
+        if (excesso > 0) pts.forEach(p => { p.ly -= excesso; });
+        pts.forEach((p, i) => { if (p.ly < topo + i * passo) p.ly = topo + i * passo; });
+        const direita = X < c.ml + (c.W - c.ml - c.mr) * 0.62;   // rótulos do lado com mais espaço
+        const lx = direita ? X + 6 : X - 6, anc = direita ? 'start' : 'end';
+        return pts.map(p => `<circle cx="${X.toFixed(1)}" cy="${p.py.toFixed(1)}" r="3" fill="${corAno(p.k)}" stroke="#0a1f13" stroke-width="1"/>` +
+            `<text x="${lx.toFixed(1)}" y="${(p.ly + 3.5).toFixed(1)}" font-size="11" text-anchor="${anc}" paint-order="stroke" stroke="#0a1f13" stroke-width="3" stroke-linejoin="round">` +
+            `<tspan fill="${corAno(p.k)}" font-weight="700">${p.a}</tspan><tspan fill="#ffffff" font-weight="700" dx="3">${preco(p.v)}</tspan></text>`).join('');
     },
 
     infoA(w) {
         const c = this.estA, A = c.A;
         const d = new Date(A.atual, 0, 1 + 7 * w, 12);
         const p = c.proj.find(q => q.w === w);
-        // cada ano é um botão: toque mostra/esconde a linha (escondido fica riscado e apagado)
-        const itens = A.anos.map((a, k) => {
-            const on = !ANUAL.ocultos.has(a);
-            const v = a === A.atual && w > 51 ? null : c.val(a, w);
-            return `<button type="button" data-act="anual-ano" data-arg="${a}" aria-pressed="${on}" aria-label="${on ? 'Esconder' : 'Mostrar'} ${a} no gráfico"
-                class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-full border text-sm select-none transition-colors ${on ? 'border-mata-700' : 'border-mata-800 line-through'}"
-                style="opacity:${on ? opAno(k) : 0.45};-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><span class="w-2.5 h-2.5 rounded-full" style="background:${on ? corAno(k) : 'transparent'};border:2px solid ${corAno(k)}"></span><span class="text-slate-400 text-xs font-semibold">${a}</span><b class="${on ? 'text-white' : 'text-slate-500'}">${v != null ? preco(v) : '–'}</b></button>`;
-        });
+        // os anos e preços ficam dentro do gráfico (rotulosA); aqui só a semana e a previsão
+        const itens = [];
         if (p && !ANUAL.ocultos.has(A.atual)) itens.push(`<span class="inline-flex items-center gap-1 text-sm"><span class="text-ouro text-xs font-bold">previsão</span><b class="text-white">${preco(p.v)}</b><span class="text-[11px] text-slate-500">(${preco(p.lo)}–${preco(p.hi)})</span></span>`);
-        return `<div class="text-xs text-slate-400 mb-1">Semana de ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} · R$</div><div class="flex flex-wrap gap-1.5" role="group" aria-label="Anos no gráfico">${itens.join('')}</div>`;
+        return `<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span class="text-xs text-slate-400">Semana de ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} · R$</span>${itens.join('')}</div>`;
     },
 
     // semana sob a posição X da tela
@@ -368,14 +382,17 @@ const Graf = {
         if (!c) return;
         const w = Math.max(Math.ceil(c.wIni), Math.min(Math.floor(c.wFim), Math.round(this.semanaEm(e.clientX))));
         const l = el('ga-lin');
-        l.setAttribute('x1', c.x(w)); l.setAttribute('x2', c.x(w)); l.setAttribute('visibility', 'visible');
+        l.setAttribute('x1', c.x(w)); l.setAttribute('x2', c.x(w));
+        el('ga-rot').innerHTML = this.rotulosA(w);
         el('ga-info').innerHTML = this.infoA(w);
     },
 
     sairA() {
         const c = this.estA;
         if (!c) return;
-        el('ga-lin').setAttribute('visibility', 'hidden');
+        const l = el('ga-lin');
+        l.setAttribute('x1', c.x(c.wPadrao)); l.setAttribute('x2', c.x(c.wPadrao));
+        el('ga-rot').innerHTML = this.rotulosA(c.wPadrao);
         el('ga-info').innerHTML = this.infoA(c.wPadrao);
     },
 
