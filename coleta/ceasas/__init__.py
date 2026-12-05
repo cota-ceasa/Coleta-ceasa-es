@@ -5,6 +5,7 @@ from .df import ColetorDF
 from .es import ColetorES
 from .go import ColetorGO
 from .mg import COLETORES_MG
+from .ms import ColetorMS
 from .pe import ColetorPE
 from .pr import COLETORES_PR
 from .prohort import InspecaoProhort
@@ -13,7 +14,7 @@ from .rs import ColetorRS
 from .sc import ColetorSC
 from .sp import ColetorSP
 
-REGISTRO = {c.id: c for c in (ColetorES(), ColetorBA(), ColetorRJ(), ColetorSP(), ColetorRS(), ColetorSC(), ColetorPE(), *COLETORES_CE, ColetorGO(), ColetorDF(), *COLETORES_MG, *COLETORES_PR)}
+REGISTRO = {c.id: c for c in (ColetorES(), ColetorBA(), ColetorRJ(), ColetorSP(), ColetorRS(), ColetorSC(), ColetorPE(), *COLETORES_CE, ColetorGO(), ColetorDF(), ColetorMS(), *COLETORES_MG, *COLETORES_PR)}
 # só para --discover (ainda não coletam)
 # outras praças do mesmo sistema do ES (Noroeste e Cachoeiro): só inspeção até confirmar se publicam
 _ESN = type("ColetorESN", (ColetorES,), {"id": "ESN", "nome": "CEASA - Noroeste (ES)", "mercado_chave": "NOROESTE"})()

@@ -44,11 +44,11 @@ GRUPOS = {
                "Laranja Lima", "Laranja Pera", "Lima da Pérsia", "Limão Siciliano", "Limão Tahiti",
                "Mamão Formosa", "Mamão Havaí", "Manga", "Maracujá Azedo", "Maçã", "Melancia", "Melão",
                "Morango", "Laranja Mimo", "Banana", "Cajarana", "Jatobá", "Murici", "Pepinete", "Pequi", "Pêra", "Pêssego", "Tangerina", "Uva (outras)", "Uva Itália", "Uva Niágara", "Uva Passa"],
-    "ovos_graos": ["Açúcar", "Amendoim", "Arroz", "Azeite de Dendê", "Castanha de Caju", "Farelo de Trigo", "Feijão Fradinho", "Leite de Coco", "Pinhão", "Sal", "Trigo", "Farinha de Mandioca", "Feijão Carioca", "Feijão Manteiga", "Feijão Preto",
+    "ovos_graos": ["Milho Pipoca", "Óleo de Milho", "Açúcar", "Amendoim", "Arroz", "Azeite de Dendê", "Castanha de Caju", "Farelo de Trigo", "Feijão Fradinho", "Leite de Coco", "Pinhão", "Sal", "Trigo", "Farinha de Mandioca", "Feijão Carioca", "Feijão Manteiga", "Feijão Preto",
                    "Feijão Vermelho", "Fubá", "Milho Seco", "Ovos", "Ovos de Codorna", "Café", "Farinha de Trigo", "Feijão Branco", "Feijão", "Fécula de Mandioca", "Macarrão",
                    "Alpiste", "Painço", "Rapadura", "Goma de Tapioca",
                    "Óleo de Soja"],
-    "pescados": ["Anchova", "Atum", "Cação", "Catuá", "Espada", "Marlin", "Merluza", "Robalo", "Badejo", "Bagre", "Bonito", "Cavala", "Cavalinha", "Cioba", "Corvina Congelada", "Dentão", "Dourado", "Garoupa", "Lula", "Namorado", "Olho de Boi", "Palombeta", "Papa-terra", "Parati", "Pé de Banco", "Peroá", "Pescada", "Piraúna", "Polvo", "Sarda", "Sardinha Congelada", "Tambacu", "Tilápia", "Traíra", "Trilha", "Xaréu", "Xixarro", "Bacalhau", "Camarão", "Corvina", "Manjuba", "Mistura de Peixes", "Panga", "Pargo", "Pescadinha",
+    "pescados": ["Pacu", "Pintado", "Curimbatá", "Anchova", "Atum", "Cação", "Catuá", "Espada", "Marlin", "Merluza", "Robalo", "Badejo", "Bagre", "Bonito", "Cavala", "Cavalinha", "Cioba", "Corvina Congelada", "Dentão", "Dourado", "Garoupa", "Lula", "Namorado", "Olho de Boi", "Palombeta", "Papa-terra", "Parati", "Pé de Banco", "Peroá", "Pescada", "Piraúna", "Polvo", "Sarda", "Sardinha Congelada", "Tambacu", "Tilápia", "Traíra", "Trilha", "Xaréu", "Xixarro", "Bacalhau", "Camarão", "Corvina", "Manjuba", "Mistura de Peixes", "Panga", "Pargo", "Pescadinha",
                  "Raia", "Sardinha", "Tainha", "Albacora", "Castanha (peixe)", "Lagosta"],
     "carnes_laticinios": ["Boi Gordo", "Carne Bovina", "Carne Suína", "Carne Caprina/Ovina", "Charque", "Frango",
                           "Leite", "Manteiga", "Margarina", "Iogurte", "Nata", "Linguiça", "Mortadela", "Presunto",
@@ -87,7 +87,7 @@ def emb_info(emb):
     m = re.fullmatch(r"(?:CX|CAIXA)\s+(\d+)\s+DZ", emb)
     if m:
         return ("dz", int(m.group(1)), f"caixa {m.group(1)} dz")
-    m = re.fullmatch(r"(?:ENG|CX|SC|PCT|BDJ)\s+(\d+)\s+UNID?", emb)
+    m = re.fullmatch(r"(?:ENG|CX|SC|PCT|BDJ|MC)\s+(\d+)\s+UNID?", emb)
     if m:
         return ("un", int(m.group(1)), f"{emb.split()[0].lower()} {m.group(1)} un")
     m = re.fullmatch(r"UN\s+([\d.,]+)\s*KG", emb)
