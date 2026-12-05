@@ -106,3 +106,126 @@ class InspecaoProhort:
             print("CALL", c["metodo"], c["status"], c["url"][:600])
             print("POST", (c["post"] or "")[:1500])
             print("RESP", (c["resposta"] or "")[:2500].replace("\n", " "))
+
+
+# ---------------------------------------------------------------------------------------------
+# Coletores das praças que só temos pelo Prohort (arquivo aberto da Conab, atualizado ~1x/mês).
+# ProhortDiario.txt: municipio_ceasa;cod_ibge_municipio;uf_ceasa;dsc_ceasa;dsc_produto;
+#                    sig_unidade_medida;data_preco;preco_diario   (campos com espaços à direita)
+# Preço comum do dia, por KG (ou UN/DZ), 48 produtos. Sem mínimo/máximo nem embalagem.
+# O arquivo é grande: é baixado UMA vez por execução e só as linhas das praças daqui ficam.
+# ---------------------------------------------------------------------------------------------
+import datetime as _dt
+import urllib.request as _ur
+
+from ..padronizar import cotacao as _cotacao
+from .base import Coletor as _Coletor
+
+URL_TXT = os.environ.get("PROHORT_TXT", "https://portaldeinformacoes.conab.gov.br/downloads/arquivos/ProhortDiario.txt")
+# id no app, nome exibido, dsc_ceasa no arquivo. Só praças que NÃO temos por coletor próprio
+# (Fortaleza = CEASA-CE em Maracanaú, Florianópolis = CEASA-SC em São José: já cobertas).
+PRACAS_PROHORT = [
+    ("MCZ", "CEASA - Maceió (AL)", "AL", "CEASA/AL - MACEIO"),
+    ("JUA", "Mercado do Produtor - Juazeiro (BA)", "BA", "AMA/BA - JUAZEIRO"),
+    ("SLZ", "CEASA - São Luís (MA)", "MA", "CEASA/MA - SAO LUIZ"),
+    ("JPA", "EMPASA - João Pessoa (PB)", "PB", "CEASA/PB - JOAO PESSOA"),
+    ("PTS", "EMPASA - Patos (PB)", "PB", "CEASA/PB - PATOS"),
+    ("CRU", "CEASA - Caruaru (PE)", "PE", "CEASA/PE - CARUARU"),
+    ("CXS", "CEASA Serra - Caxias do Sul (RS)", "RS", "CEASA/RS - CAXIAS DO SUL"),
+    ("CPS", "CEASA - Campinas (SP)", "SP", "CEASA/SP - CAMPINAS"),
+    ("ATB", "CEAGESP - Araçatuba (SP)", "SP", "CEAGESP - ARACATUBA"),
+    ("ARQ", "CEAGESP - Araraquara (SP)", "SP", "CEAGESP - ARARAQUARA"),
+    ("BAU", "CEAGESP - Bauru (SP)", "SP", "CEAGESP - BAURU"),
+    ("FRA", "CEAGESP - Franca (SP)", "SP", "CEAGESP - FRANCA"),
+    ("MRL", "CEAGESP - Marília (SP)", "SP", "CEAGESP - MARILIA"),
+    ("PIR", "CEAGESP - Piracicaba (SP)", "SP", "CEAGESP - PIRACICABA"),
+    ("PPR", "CEAGESP - Presidente Prudente (SP)", "SP", "CEAGESP - PRES. PRUDENTE"),
+    ("RPO", "CEAGESP - Ribeirão Preto (SP)", "SP", "CEAGESP - RIBEIRAO PRETO"),
+    ("SJC", "CEAGESP - São José dos Campos (SP)", "SP", "CEAGESP - S J DOS CAMPOS"),
+    ("SJR", "CEAGESP - São José do Rio Preto (SP)", "SP", "CEAGESP - SAO JOSE RIO PRETO"),
+    ("SOR", "CEAGESP - Sorocaba (SP)", "SP", "CEAGESP - SOROCABA"),
+    ("PMW", "CEASA - Palmas (TO)", "TO", "CEASA/TO - PALMAS"),
+]
+APELIDOS_PROHORT = {
+    "MAMAO HAWAY": "Mamão Havaí",
+    "BROCOLO": "Brócolis",
+    "CARA": "Cará",
+    "MACA": "Maçã",
+    "PERA IMPORTADA": "Pêra",
+    "MELAO AMARELO": "Melão",
+    "MANDIOCA": "Aipim / Mandioca",
+    "BANANA NANICA": "Banana Nanica",
+}
+UNID_PROHORT = {"KG": "KG", "UN": "UN", "DZ": "DZ", "MC": "MOLHO", "MOLHO": "MOLHO"}
+_ARQ = {"desde": None, "dados": {}}   # dsc_ceasa -> {date: [(produto, unidade, preço)]}
+
+
+def ler_prohort(fluxo, desde, pracas):
+    """Linhas do ProhortDiario.txt (bytes) -> {dsc_ceasa: {date: [(produto, unidade, preço)]}} a partir de 'desde'."""
+    out = {p: {} for p in pracas}
+    alvo = set(pracas)
+    for raw in fluxo:
+        c = raw.decode("utf-8", "replace").split(";")
+        if len(c) < 8:
+            continue
+        dsc = c[3].strip()
+        if dsc not in alvo:
+            continue
+        try:
+            d = _dt.date(int(c[6][:4]), int(c[6][5:7]), int(c[6][8:10]))
+            preco = float(c[7].strip().replace(",", "."))
+        except ValueError:
+            continue
+        if d >= desde and preco > 0:
+            out[dsc].setdefault(d, []).append((c[4].strip(), c[5].strip(), preco))
+    return out
+
+
+def _arquivo(desde):
+    """Baixa e lê o arquivo uma vez por execução (de novo só se pedirem datas mais antigas)."""
+    if _ARQ["desde"] is None or desde < _ARQ["desde"]:
+        req = _ur.Request(URL_TXT, headers={"User-Agent": "Mozilla/5.0"})
+        with _ur.urlopen(req, timeout=900) as r:
+            next(r)   # cabeçalho
+            _ARQ["dados"] = ler_prohort(r, desde, [p[3] for p in PRACAS_PROHORT])
+        _ARQ["desde"] = desde
+    return _ARQ["dados"]
+
+
+class ColetorProhort(_Coletor):
+    """Uma praça do Prohort. As 20 compartilham o mesmo download do arquivo."""
+
+    janela_dias = 100   # o arquivo da Conab sai com ~1 mês de atraso
+
+    def __init__(self, id_, nome, uf, dsc):
+        self.id, self.nome, self.uf, self.dsc = id_, nome, uf, dsc
+
+    def datas(self, page):
+        hoje = _dt.date.today()
+        ini = getattr(self, "inicio", None) or hoje - _dt.timedelta(days=30)
+        por_dia = _arquivo(ini).get(self.dsc, {})
+        return [(d, d.isoformat()) for d in sorted(por_dia) if ini <= d <= hoje]
+
+    def capturar(self, page, ref):
+        d = _dt.date.fromisoformat(ref)
+        linhas = (_ARQ["dados"].get(self.dsc) or {}).get(d)
+        if not linhas:
+            return None
+        texto = "\n".join(f"{p};{u};{v}" for p, u, v in linhas)
+        return texto.encode("utf-8"), "csv", [(1, i, "txt", [p, u, f"{v:.2f}".replace(".", ",")]) for i, (p, u, v) in enumerate(linhas)]
+
+    def normalizar(self, linhas, data):
+        out = []
+        for _pag, _ordem, _met, cel in linhas:
+            prod, unid, preco = (list(cel) + [""] * 3)[:3]
+            c = _cotacao(prod, UNID_PROHORT.get(unid.strip().upper(), unid.strip().upper()), "", preco, "", "",
+                         apelidos=APELIDOS_PROHORT)
+            if c:
+                out.append(c)
+        rev = [f"{c['produto']} [{c['embalagem']}]" for c in out if c["conferencia"] != "validado"]
+        if rev:
+            print(f"[{self.id}] {data}: {len(out) - len(rev)} validadas; {len(rev)} para revisar: {rev[:10]}")
+        return out
+
+
+COLETORES_PROHORT = [ColetorProhort(*p) for p in PRACAS_PROHORT]

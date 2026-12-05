@@ -121,6 +121,7 @@ class ColetorSE(Coletor):
     id = "SE"
     nome = "CEASA - Aracaju (SE)"
     uf = "SE"
+    janela_dias = 100   # a EMDAGRO publica com 1 a 2 meses de atraso
     _cache = {}
 
     def _get(self, page, url, binario=False):

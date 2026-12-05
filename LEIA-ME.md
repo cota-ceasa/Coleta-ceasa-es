@@ -15,6 +15,7 @@ coleta/ceasas/ms.py      coletor da CEASA-MS/Campo Grande (planilha .xls do mês
 coleta/ceasas/mt.py      coletor da Central de Abastecimento de Cuiabá/MT (PDF semanal publicado pela SEAF)
 coleta/ceasas/rn.py      coletor da CEASA-RN/Natal (PDF diário no Portal da Transparência)
 coleta/ceasas/se.py      coletor da CEASA de Aracaju/SE (PDF semanal de preços médios da EMDAGRO, um boletim por dia)
+coleta/ceasas/prohort.py arquivo aberto da Conab (ProhortDiario.txt): 20 praças sem coletor próprio (AL, MA, PB, TO, interior de SP...)
 coleta/ceasas/pe.py      coletor da CEASA-PE/Recife (uma página HTML por grupo de produtos, todos os grupos)
 coleta/ceasas/prohort.py inspeção do painel Prohort/Conab (unidades do interior da CEAGESP)
 coleta/db.py             banco (Postgres via DATABASE_URL, ou SQLite local sem configurar nada)
