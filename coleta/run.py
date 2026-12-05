@@ -218,7 +218,9 @@ def main():
         for c in ([] if a.renormalizar else alvo):  # uma CEASA com problema não derruba as outras
             ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))  # o site usa certificado de IP
             try:
-                coletar(c, ctx.new_page(), conn, inicio, hoje, a.max, prazo, a.rebaixar)
+                # fontes que publicam com atraso (arquivo mensal do Prohort, planilha do MS, EMDAGRO) olham mais longe
+                ini_c = inicio if a.inicio else hoje - dt.timedelta(days=getattr(c, "janela_dias", 30))
+                coletar(c, ctx.new_page(), conn, ini_c, hoje, a.max, prazo, a.rebaixar)
             except Exception as e:  # noqa: BLE001
                 falhas += 1
                 print(f"[{c.id}] FALHOU: {e}")

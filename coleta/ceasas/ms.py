@@ -140,6 +140,7 @@ class ColetorMS(Coletor):
     id = "MS"
     nome = "CEASA - Campo Grande (MS)"
     uf = "MS"
+    janela_dias = 100   # a planilha do mês às vezes fica semanas sem atualizar
 
     def _texto(self, page, url):
         r = page.request.get(url, timeout=60000)
