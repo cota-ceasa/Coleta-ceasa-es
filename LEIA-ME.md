@@ -12,6 +12,7 @@ coleta/ceasas/ce.py      coletor da CEASA-CE: Maracanaú, Cariri e Tianguá (PDF
 coleta/ceasas/df.py      coletor da CEASA-DF/Brasília (PDF "Preço no Atacado" do dia; sem histórico no site)
 coleta/ceasas/go.py      coletor da CEASA-GO/Goiânia (API pública do painel Cotações 2.0)
 coleta/ceasas/ms.py      coletor da CEASA-MS/Campo Grande (planilha .xls do mês, uma aba por dia)
+coleta/ceasas/mt.py      coletor da Central de Abastecimento de Cuiabá/MT (PDF semanal publicado pela SEAF)
 coleta/ceasas/pe.py      coletor da CEASA-PE/Recife (uma página HTML por grupo de produtos, todos os grupos)
 coleta/ceasas/prohort.py inspeção do painel Prohort/Conab (unidades do interior da CEAGESP)
 coleta/db.py             banco (Postgres via DATABASE_URL, ou SQLite local sem configurar nada)
