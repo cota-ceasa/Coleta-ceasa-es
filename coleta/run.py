@@ -232,7 +232,8 @@ def main():
             limite_hist = dt.date.fromisoformat(a.historico) if a.historico else None
         except ValueError:   # ex.: CARGA_INICIO=parar
             limite_hist = None
-        if a.madrugada and limite_hist and not a.renormalizar:
+        # a carga do histórico roda em TODAS as execuções agendadas (antes, só na madrugada), com o tempo que sobrar
+        if (a.madrugada or os.environ.get("HISTORICO_SEMPRE", "1") == "1") and limite_hist and not a.renormalizar and not a.inicio:
             hist = dt.date.fromisoformat(uso.parametro(conn, "historico_inicio", "2024-01-01"))
             hist = max(hist, limite_hist)
             log(f"[histórico] carga desde {hist} (limite {limite_hist}); até {a.max_historico} boletins por praça")
@@ -244,7 +245,7 @@ def main():
                     completo = False
                     break
                 if prazo and dt.datetime.now(BRT) >= prazo:
-                    log("[histórico] sem tempo nesta execução; continua na próxima madrugada")
+                    log("[histórico] sem tempo nesta execução; continua na próxima")
                     completo = False
                     break
                 ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))

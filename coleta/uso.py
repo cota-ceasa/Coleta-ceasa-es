@@ -19,6 +19,8 @@ COTA_TRANSF = 5 * 1024 ** 3
 COTA_CUH = 100.0
 COTA_ARMAZ = 1 * 1024 ** 3
 LIMITE = 0.60
+LIMITE_MES = 0.85     # carga do histórico: até 85% da cota MENSAL de transferência e compute (sem teto por dia)
+LIMITE_ARMAZ = 0.90   # e até 90% do 1 GB do banco (no limite o Neon bloqueia gravações)
 CU_MEDIO = 0.5
 SQL_TABELA = """CREATE TABLE IF NOT EXISTS uso_banco (
     mes TEXT PRIMARY KEY, execucoes INTEGER NOT NULL DEFAULT 0, bytes BIGINT NOT NULL DEFAULT 0,
@@ -62,16 +64,15 @@ def cuh(segundos, execucoes):
 def situacao(conn, extra_bytes=0, extra_seg=0):
     """Uso do mês (com a execução atual) e se a carga do histórico pode continuar."""
     u = ler(conn)
-    hoje = dt.date.today()
-    fracao = hoje.day / calendar.monthrange(hoje.year, hoje.month)[1]   # orçamento proporcional ao dia
+    # sem teto proporcional ao dia: a carga usa a cota do mês até LIMITE_MES (folga para a coleta diária)
     t = u["bytes"] + extra_bytes
     c = cuh(u["segundos"] + extra_seg, u["execucoes"] + 1)
     arm = armazenamento(conn) or u["armazenamento"] or 0
-    lim_t, lim_c = LIMITE * COTA_TRANSF * fracao, LIMITE * COTA_CUH * fracao
-    pode = t < lim_t and c < lim_c and arm < LIMITE * COTA_ARMAZ
-    txt = (f"transferência {t / 1024 ** 2:.0f} MB ({t / COTA_TRANSF:.0%} de 5 GB; teto hoje {lim_t / 1024 ** 2:.0f} MB) | "
-           f"compute ~{c:.1f} CU-h ({c / COTA_CUH:.0%}; teto hoje {lim_c:.1f}) | "
-           f"banco {arm / 1024 ** 2:.0f} MB ({arm / COTA_ARMAZ:.0%} de 1 GB; teto {LIMITE * COTA_ARMAZ / 1024 ** 2:.0f} MB)")
+    lim_t, lim_c, lim_a = LIMITE_MES * COTA_TRANSF, LIMITE_MES * COTA_CUH, LIMITE_ARMAZ * COTA_ARMAZ
+    pode = t < lim_t and c < lim_c and arm < lim_a
+    txt = (f"transferência {t / 1024 ** 2:.0f} MB ({t / COTA_TRANSF:.0%} de 5 GB; teto {lim_t / 1024 ** 2:.0f} MB) | "
+           f"compute ~{c:.1f} CU-h ({c / COTA_CUH:.0%}; teto {lim_c:.1f}) | "
+           f"banco {arm / 1024 ** 2:.0f} MB ({arm / COTA_ARMAZ:.0%} de 1 GB; teto {lim_a / 1024 ** 2:.0f} MB)")
     return pode, txt
 
 
