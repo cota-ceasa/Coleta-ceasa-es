@@ -268,7 +268,13 @@ function variacao(it, mid) {   // variação em relação à cotação anterior
 }
 async function carregarDados() {
     try {
-        const resp = await fetch('dados.json', { cache: 'no-cache' });
+        // indo para uma análise ou voltando dela: usa a cópia já guardada no aparelho (sem esperar a rede)
+        const navegando = /[?&]v=(anual|comp)/.test(location.search) || (history.state && history.state.det);
+        let resp = null;
+        if (navegando && 'caches' in window) {
+            try { resp = await caches.match('dados.json', { ignoreSearch: true }); } catch (e) { resp = null; }
+        }
+        if (!resp) resp = await fetch('dados.json', { cache: 'no-cache' });
         if (!resp.ok) throw new Error(resp.status);
         dados = await resp.json();
         montarMercados();
@@ -276,6 +282,7 @@ async function carregarDados() {
         salvarPrefs();
         sincronizarUI();
         renderizarGrid();
+        restaurarNavegacao();
     } catch (e) {
         console.error('Falha ao carregar dados.json', e);
         mostrarVazio('<i class="fa-solid fa-triangle-exclamation text-2xl text-ouro mb-3"></i>' +
@@ -473,7 +480,73 @@ function fecharDetalhe(semScroll) {
     if (!semScroll) { renderizarGrid(); window.scrollTo(0, scrollLista); }
 }
 function voltar() {
+    if (det && det.pagina) return voltarDaAnalise();
     if (history.state && history.state.det) history.back(); else fecharDetalhe();
+}
+
+// ---------- análises em página própria (anual e comparação entre praças) ----------
+// Abrem por link de verdade (?v=anual&k=... / ?v=comp&k=...): é uma troca de página, o momento em que o
+// AdSense pode mostrar a vinheta (anúncio de tela inteira). O estado da lista e do detalhe vai no
+// sessionStorage e volta ao carregar, tanto na página da análise quanto ao voltar para o detalhe.
+const K_NAV = 'cc-nav';
+function linkAnalise(tipo) { return `?v=${tipo}&k=${encodeURIComponent(det.key)}`; }
+function guardarNavegacao() {
+    try {
+        sessionStorage.setItem(K_NAV, JSON.stringify({
+            key: det.key, mercs: det.mercs, cat: categoriaAtual, busca: el('input-busca').value,
+            fav: apenasFavoritos, per: periodoDias, scroll: scrollLista, ms: mercadosSel
+        }));
+    } catch (e) { /* sem sessionStorage: a análise abre com o padrão */ }
+}
+function lerNavegacao() {
+    try { return JSON.parse(sessionStorage.getItem(K_NAV) || 'null'); } catch (e) { return null; }
+}
+function voltarDaAnalise() {
+    // veio do próprio app: volta para a página anterior (o detalhe); link aberto direto: fica nesta página
+    let doApp = false;
+    try { doApp = new URL(document.referrer).pathname === location.pathname && history.length > 1; } catch (e) { /* sem referrer */ }
+    if (doApp) { history.back(); return; }
+    det.pagina = false;
+    history.replaceState({ det: det.key }, '', location.pathname);
+    if (det.anual) fecharAnual(); else if (det.comp) fecharComparar();
+}
+// chamada depois de carregar os dados: abre a análise pedida no endereço ou refaz o detalhe ao voltar
+function restaurarNavegacao() {
+    const q = new URLSearchParams(location.search), v = q.get('v'), k = q.get('k');
+    const nav = lerNavegacao();
+    const chave = (v === 'anual' || v === 'comp') && k ? k : (history.state && history.state.det) || null;
+    const it = chave && itemPorChave(chave);
+    if (!it) return;
+    const daqui = nav && nav.key === chave ? nav : null;
+    if (daqui) {
+        categoriaAtual = daqui.cat || 'todos';
+        el('select-categoria').value = categoriaAtual;
+        el('input-busca').value = daqui.busca || '';
+        apenasFavoritos = !!daqui.fav;
+        periodoDias = daqui.per || periodoDias;
+        scrollLista = daqui.scroll || 0;
+        renderizarGrid();
+    }
+    const todas = dados.mercados.map(m => m.id).filter(id => it.m[id]);
+    let mercs = (daqui && daqui.mercs || mercadosSel).filter(id => it.m[id]);
+    if (!mercs.length) mercs = todas.slice(0, 1);
+    Graf.zoomH = null;
+    det = { key: chave, mercs };
+    mostrarVista('detalhe');
+    if (v === 'anual' || v === 'comp') {
+        det.pagina = true;
+        if (!history.state || !history.state.det) history.replaceState({ det: chave }, '');
+        if (v === 'anual') { ANUAL.zoom = null; det.anual = { mid: det.mercs[0] }; renderAnual(); }
+        else {
+            const ids0 = det.mercs.filter(id => todas.includes(id)).slice(0, COMP.MAX);
+            const ids = ids0.length < 2 ? [...new Set([...ids0, ...todas])].slice(0, COMP.MAX) : ids0;
+            det.comp = { ids, dias: (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias, aviso: '', unica: todas.length < 2 };
+            renderComparar();
+        }
+    } else {
+        renderDetalhe();
+    }
+    window.scrollTo(0, 0);
 }
 window.addEventListener('popstate', () => {
     if (!det) return;
@@ -555,8 +628,8 @@ function renderDetalhe() {
                 <tr class="border-t border-mata-800"><td class="py-2.5 text-slate-300">Mín. – Máx. do dia</td><td class="text-right font-bold text-white">${preco(m.min)} – ${preco(m.max)}</td></tr>
             </table>
         </div>
-        <button data-act="anual" class="w-full bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-sm transition"><i class="fa-solid fa-chart-line"></i>Análise anualizada e previsão de preços</button>
-        <button data-act="comp" class="w-full bg-mata-900 border border-mata-700 hover:bg-mata-800 text-white font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 transition-colors"><i class="fa-solid fa-scale-balanced text-verde-claro"></i>Comparar praças no histórico</button>`;
+        <a data-act="anual" href="${linkAnalise('anual')}" class="w-full bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-sm transition"><i class="fa-solid fa-chart-line"></i>Análise anualizada e previsão de preços</a>
+        <a data-act="comp" href="${linkAnalise('comp')}" class="w-full bg-mata-900 border border-mata-700 hover:bg-mata-800 text-white font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 transition-colors"><i class="fa-solid fa-scale-balanced text-verde-claro"></i>Comparar praças no histórico</a>`;
     window.scrollTo(0, y);
 }
 
@@ -626,8 +699,8 @@ function renderDetalheMulti() {
                 ${linha('Mín. – Máx. do dia', id => `${preco(it.m[id].min)}–${preco(it.m[id].max)}`)}
             </table>
         </div>
-        <button data-act="anual" class="w-full bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-sm transition"><i class="fa-solid fa-chart-line"></i>Análise anualizada e previsão de preços</button>
-        <button data-act="comp" class="w-full bg-mata-900 border border-mata-700 hover:bg-mata-800 text-white font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 transition-colors"><i class="fa-solid fa-scale-balanced text-verde-claro"></i>Comparar praças no histórico</button>`;
+        <a data-act="anual" href="${linkAnalise('anual')}" class="w-full bg-ouro hover:brightness-95 text-black font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 shadow-sm transition"><i class="fa-solid fa-chart-line"></i>Análise anualizada e previsão de preços</a>
+        <a data-act="comp" href="${linkAnalise('comp')}" class="w-full bg-mata-900 border border-mata-700 hover:bg-mata-800 text-white font-bold rounded-2xl py-3.5 flex items-center justify-center gap-2 transition-colors"><i class="fa-solid fa-scale-balanced text-verde-claro"></i>Comparar praças no histórico</a>`;
     window.scrollTo(0, y);
 }
 
@@ -708,8 +781,7 @@ document.addEventListener('click', (e) => {
         case 'abrir': abrirDetalhe(arg); break;
         case 'voltar': voltar(); break;
         case 'merc': Graf.zoomH = null; alternarPracaDetalhe(arg); break;
-        case 'anual': abrirAnual(); break;
-        case 'comp': abrirComparar(); break;
+        case 'anual': case 'comp': guardarNavegacao(); return;   // link de verdade: o navegador abre a página da análise
         case 'comp-merc': alternarPracaComp(arg); break;
         case 'comp-per': periodoComp(arg); break;
         case 'comp-sim': compararSemelhantes(); break;
