@@ -146,6 +146,9 @@ PRACAS_PROHORT = [
     ("SJR", "CEAGESP - São José do Rio Preto (SP)", "SP", "CEAGESP - SAO JOSE RIO PRETO"),
     ("SOR", "CEAGESP - Sorocaba (SP)", "SP", "CEAGESP - SOROCABA"),
     ("PMW", "CEASA - Palmas (TO)", "TO", "CEASA/TO - PALMAS"),
+    # Campo Grande: o Prohort é mais completo e atualizado que a planilha mensal da CEASA-MS
+    # (que parou em 02/10/2026); a coleta da planilha (ms.py, id MS) foi desativada.
+    ("CGR", "CEASA - Campo Grande (MS)", "MS", "CEASA/MS - CAMPO GRANDE"),
 ]
 # Praça do Prohort -> ids dos coletores próprios da MESMA CEASA com outro nome de cidade
 # (a mesma cidade/UF já é reconhecida sozinha). Ex.: "FOR": ["CE"] se Fortaleza entrar pelo Prohort.
