@@ -135,6 +135,10 @@ def limpa_detalhe(d):
 DIAS_SEM_COTACAO = 365
 
 
+# MS = planilha mensal da CEASA-MS (parou em 02/10/2026): Campo Grande agora vem do Prohort (CGR)
+DESATIVADOS = {"MS"}
+
+
 def _cidade(nome):
     """'CEAGESP - Ribeirão Preto (SP)' -> 'RIBEIRAO PRETO/SP' (para achar a mesma praça em fontes diferentes)."""
     import unicodedata
@@ -176,6 +180,7 @@ def gerar(df, saida, rotulos=None):
     Retorna True se gravou o arquivo."""
     rotulos = rotulos or ROTULOS
     df = df[df["Conferência"] == "validado"].copy()
+    df = df[~df["Mercado"].isin(DESATIVADOS)]   # praças desligadas: os dados ficam no banco, mas não vão ao app
     df = sem_prohort_duplicado(df, rotulos)
     df = df[df["Embalagem"].map(lambda e: emb_info(e) is not None)]
     if df.empty:

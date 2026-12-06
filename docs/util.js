@@ -15,7 +15,7 @@ const SIGLA = {
     MS: 'Campo Grande', MT: 'Cuiabá', RN: 'Natal', SE: 'Aracaju',
     MCZ: 'Maceió', JUA: 'Juazeiro', SLZ: 'São Luís', JPA: 'João Pessoa', PTS: 'Patos', CRU: 'Caruaru', CXS: 'Caxias do Sul',
     CPS: 'Campinas', ATB: 'Araçatuba', ARQ: 'Araraquara', BAU: 'Bauru', FRA: 'Franca', MRL: 'Marília', PIR: 'Piracicaba',
-    PPR: 'Pres. Prudente', RPO: 'Ribeirão Preto', SJC: 'S. J. dos Campos', SJR: 'S. J. do Rio Preto', SOR: 'Sorocaba', PMW: 'Palmas',
+    PPR: 'Pres. Prudente', RPO: 'Ribeirão Preto', SJC: 'S. J. dos Campos', SJR: 'S. J. do Rio Preto', SOR: 'Sorocaba', PMW: 'Palmas', CGR: 'Campo Grande',
     CWB: 'Curitiba', MGA: 'Maringá', LDA: 'Londrina', FOZ: 'Foz do Iguaçu', CVL: 'Cascavel'
 };
 const sig = (id) => SIGLA[id] || id;
