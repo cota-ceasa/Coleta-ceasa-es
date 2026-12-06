@@ -135,11 +135,48 @@ def limpa_detalhe(d):
 DIAS_SEM_COTACAO = 365
 
 
+def _cidade(nome):
+    """'CEAGESP - Ribeirão Preto (SP)' -> 'RIBEIRAO PRETO/SP' (para achar a mesma praça em fontes diferentes)."""
+    import unicodedata
+    m = re.search(r"-\s*([^-(]+?)\s*\(([A-Z]{2})\)\s*$", nome or "")
+    if not m:
+        return None
+    c = unicodedata.normalize("NFD", m.group(1)).encode("ascii", "ignore").decode().upper().strip()
+    return f"{c}/{m.group(2)}"
+
+
+def sem_prohort_duplicado(df, rotulos, hoje=None):
+    """Praça que tem boletim da própria CEASA com regularidade (ao menos 1 por semana) não mostra o
+    Prohort: o boletim da CEASA é preferido. Se a coleta própria parar (último boletim há mais de
+    10 dias ou intervalo típico acima de 7 dias), o Prohort daquela praça volta a aparecer."""
+    from .ceasas.prohort import EQUIVALENTE_PROPRIO, PRACAS_PROHORT
+    hoje = pd.Timestamp(hoje or pd.Timestamp.now().normalize())
+    ids_prohort = {p[0] for p in PRACAS_PROHORT}
+    proprios = [m for m in df["Mercado"].unique() if m not in ids_prohort]
+    por_cidade = {}
+    for m in proprios:
+        por_cidade.setdefault(_cidade(rotulos.get(m, "")), []).append(m)
+    fora = []
+    for pid in ids_prohort & set(df["Mercado"].unique()):
+        iguais = set(EQUIVALENTE_PROPRIO.get(pid, [])) | set(por_cidade.get(_cidade(rotulos.get(pid, "")), []))
+        for m in iguais & set(proprios):
+            datas = sorted(pd.to_datetime(df.loc[df["Mercado"] == m, "Data"]).unique())[-10:]
+            if len(datas) < 2:
+                continue
+            gaps = sorted((b - a).days for a, b in zip(datas, datas[1:]))
+            if (hoje - pd.Timestamp(datas[-1])).days <= 10 and gaps[len(gaps) // 2] <= 7:
+                fora.append(pid)
+                print(f"[app] {pid} (Prohort) fora do app: {m} tem boletim próprio regular")
+                break
+    return df[~df["Mercado"].isin(fora)] if fora else df
+
+
 def gerar(df, saida, rotulos=None):
     """df: colunas Data, Mercado (id), Produto, Detalhe, Embalagem, Min, Com, Max, Sit, Conferência.
     Retorna True se gravou o arquivo."""
     rotulos = rotulos or ROTULOS
     df = df[df["Conferência"] == "validado"].copy()
+    df = sem_prohort_duplicado(df, rotulos)
     df = df[df["Embalagem"].map(lambda e: emb_info(e) is not None)]
     if df.empty:
         print("Nenhuma cotação válida: dados.json não foi alterado.")
