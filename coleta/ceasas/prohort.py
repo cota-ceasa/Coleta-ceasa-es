@@ -147,6 +147,9 @@ PRACAS_PROHORT = [
     ("SOR", "CEAGESP - Sorocaba (SP)", "SP", "CEAGESP - SOROCABA"),
     ("PMW", "CEASA - Palmas (TO)", "TO", "CEASA/TO - PALMAS"),
 ]
+# Praça do Prohort -> ids dos coletores próprios da MESMA CEASA com outro nome de cidade
+# (a mesma cidade/UF já é reconhecida sozinha). Ex.: "FOR": ["CE"] se Fortaleza entrar pelo Prohort.
+EQUIVALENTE_PROPRIO = {}
 APELIDOS_PROHORT = {
     "MAMAO HAWAY": "Mamão Havaí",
     "BROCOLO": "Brócolis",
