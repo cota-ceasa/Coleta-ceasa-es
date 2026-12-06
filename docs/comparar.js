@@ -19,10 +19,10 @@ const normNome = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 // Semelhantes do item (que está numa praça só): { praça: [itens] } nas outras praças,
 // com o mesmo nome de produto e a mesma unidade de preço (tipos e classificações diferentes entram juntos)
 function semelhantesDoItem(it, origem) {
-    const nome = normNome(it.p), grupos = {};
+    const nome = normNome(it.p), grupos = {}, fora = new Set([].concat(origem));   // praça ou lista de praças do item
     for (const x of dados.itens) {
         if (x === it || x.u !== it.u || normNome(x.p) !== nome) continue;
-        for (const id of Object.keys(x.m)) if (id !== origem) (grupos[id] = grupos[id] || []).push(x);
+        for (const id of Object.keys(x.m)) if (!fora.has(id)) (grupos[id] = grupos[id] || []).push(x);
     }
     return grupos;
 }
@@ -46,7 +46,7 @@ function tipoMaisProximo(lista, id, ref) {
 }
 // série de uma praça na comparação: o próprio item ou, no modo semelhantes, o tipo escolhido daquela praça
 function serieComp(c, it, id) {
-    if (!c.sim || id === c.sim.origem) return serie(it, id);
+    if (!c.sim || c.sim.origens.includes(id)) return serie(it, id);
     return serie(c.sim.escolha[id], id);
 }
 const nomeTipo = (x) => [x.d || 'sem tipo', x.e !== 'kg' ? x.e : ''].filter(Boolean).join(' ');
@@ -88,9 +88,44 @@ function abrirComparar() {
     Graf.zoomH = null;
     history.pushState({ det: det.key, comp: true }, '');
     renderComparar();
+    alinharFiltroComp();
     window.scrollTo(0, 0);
 }
+// O filtro de locais da página principal (o mesmo botão e quadro) também fica nesta página:
+// as praças marcadas nele são as comparadas (até 5). Praça sem o item mas com o mesmo produto de
+// outro tipo entra como "semelhante"; praça sem o produto avisa.
+const _casaFiltro = {};
+function trazerFiltroLocal() {
+    const alvo = el('comp-filtro-local'), f = el('btn-mercado') && el('btn-mercado').parentElement;
+    if (!alvo || !f) return;
+    if (!_casaFiltro.pai) { _casaFiltro.pai = f.parentElement; _casaFiltro.prox = f.nextSibling; }
+    alvo.appendChild(f);
+}
+function devolverFiltroLocal() {
+    const f = el('btn-mercado') && el('btn-mercado').parentElement;
+    if (f && _casaFiltro.pai && f.parentElement !== _casaFiltro.pai) _casaFiltro.pai.insertBefore(f, _casaFiltro.prox);
+}
+function sincronizarComp() {
+    const c = det && det.comp;
+    if (!c || c.unica) return;
+    const it = itemPorChave(det.key), origens = pracasDoItem(it), sem = semelhantesDoItem(it, origens);
+    const com = mercadosSel.filter(id => origens.includes(id) || sem[id]);
+    const sem_dado = mercadosSel.filter(id => !com.includes(id));
+    if (com.some(id => !origens.includes(id)) && !c.sim) prepararSim(c, it);
+    c.ids = com.length ? com.slice(0, COMP.MAX) : origens.slice(0, 1);
+    c.aviso = [sem_dado.length ? `${sem_dado.map(sig).join(', ')}: sem cotação de ${it.p}.` : '',
+               com.length > COMP.MAX ? `Máximo de ${COMP.MAX} praças: mostrando as ${COMP.MAX} primeiras marcadas.` : ''].filter(Boolean).join(' ');
+    Graf.zoomH = null;
+    renderComparar();
+}
+// ao abrir: as praças do gráfico também ficam marcadas no filtro (um só lugar de verdade)
+function alinharFiltroComp() {
+    if (!det || !det.comp || det.comp.unica) return;
+    const faltam = det.comp.ids.filter(id => !mercadosSel.includes(id));
+    if (faltam.length) aplicarMercados([...mercadosSel, ...faltam]);
+}
 function fecharComparar() {
+    devolverFiltroLocal();
     det.comp = null;
     Graf.zoomH = null;
     Graf.fmtCurta = Graf.fmtLonga = null;
@@ -114,14 +149,20 @@ function alternarPracaComp(id) {
     renderComparar();
 }
 // item numa praça só: troca o aviso pela comparação com os semelhantes das outras praças
-function compararSemelhantes() {
-    const c = det.comp, it = itemPorChave(det.key), origem = pracasDoItem(it)[0];
-    const grupos = semelhantesDoItem(it, origem);
-    const ids = dados.mercados.map(m => m.id).filter(id => id === origem || grupos[id]);
-    const ref = precoRecente(it, origem), escolha = {};
+// Também serve para INCLUIR outras praças quando o item existe em poucas: as praças com o mesmo
+// produto (outro tipo/classificação) entram na lista para marcar/desmarcar; as marcadas continuam.
+function prepararSim(c, it) {
+    const origens = pracasDoItem(it), origem = origens[0];
+    const grupos = semelhantesDoItem(it, origens);
+    const ids = dados.mercados.map(m => m.id).filter(id => origens.includes(id) || grupos[id]);
+    const ref = precoRecente(it, c.ids.find(id => origens.includes(id)) || origem), escolha = {};
     for (const id of Object.keys(grupos)) escolha[id] = tipoMaisProximo(grupos[id], id, ref);
-    c.sim = { origem, grupos, ids, escolha, ref };
-    c.ids = ids.slice(0, COMP.MAX);
+    c.sim = { origem, origens, grupos, ids, escolha, ref };
+}
+function compararSemelhantes() {
+    const c = det.comp, it = itemPorChave(det.key);
+    prepararSim(c, it);
+    if (c.unica) c.ids = c.sim.ids.slice(0, COMP.MAX);
     c.unica = false;
     c.aviso = '';
     Graf.zoomH = null;
@@ -159,6 +200,7 @@ function periodoComp(dias) {
 function renderComparar() {
     const y = window.scrollY;
     const c = det.comp, it = itemPorChave(det.key);
+    devolverFiltroLocal();   // o innerHTML abaixo apagaria o filtro; ele volta para o lugar dele e é trazido de novo
     if (c.unica) { renderUnica(it); return window.scrollTo(0, y); }
     const todas = pracasComp(c, it);
     const fim = c.ids.map(id => { const p = serieComp(c, it, id); return p.length ? p[p.length - 1].d : ''; }).sort().pop();
@@ -192,23 +234,18 @@ function renderComparar() {
             <h2 class="text-2xl font-bold text-white leading-tight mt-1">${esc(it.p)}${detalhe ? ` <span class="font-semibold text-slate-300">${esc(detalhe)}</span>` : ''}</h2>
             <p class="text-sm text-slate-400 mt-1">${esc(sub)} · preço comum</p>
         </div>
-        ${c.sim ? `<div class="flex items-start gap-2 rounded-xl border border-ouro/40 bg-ouro/10 px-3 py-2.5 text-xs text-slate-200 leading-snug" role="note">
+        ${c.sim && c.ids.some(id => !c.sim.origens.includes(id)) ? `<div class="flex items-start gap-2 rounded-xl border border-ouro/40 bg-ouro/10 px-3 py-2.5 text-xs text-slate-200 leading-snug" role="note">
             <i class="fa-solid fa-circle-info text-ouro mt-0.5"></i>
-            <div class="flex-1"><p><b>Produtos semelhantes.</b> ${sig(c.sim.origem)}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
-            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => id !== c.sim.origem).map(id => `<label class="flex items-center gap-2"><b class="w-28 shrink-0 truncate">${sig(id)}</b>
+            <div class="flex-1"><p><b>Produtos semelhantes.</b> ${c.sim.origens.filter(id => c.ids.includes(id)).map(sig).join(', ') || sig(c.sim.origem)}: o próprio item${c.sim.ref ? ` (R$ ${preco(c.sim.ref)} no último mês)` : ''}. Nas outras praças, o tipo de preço mais próximo; troque se preferir outro:</p>
+            <div class="mt-1.5 space-y-1.5">${c.ids.filter(id => !c.sim.origens.includes(id)).map(id => `<label class="flex items-center gap-2"><b class="w-28 shrink-0 truncate">${sig(id)}</b>
                 <select data-comp-tipo="${id}" class="flex-1 min-w-0 bg-mata-900 border border-mata-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-ouro">
                     ${c.sim.grupos[id].map(x => { const v = precoRecente(x, id); return `<option value="${esc(x.k)}"${x === c.sim.escolha[id] ? ' selected' : ''}>${esc(nomeTipo(x))}${v ? ` · R$ ${preco(v)}` : ''}</option>`; }).join('')}
                 </select></label>`).join('')}</div></div>
         </div>` : ''}
 
         <div>
-            <div class="flex flex-wrap gap-1.5 bg-mata-900 border border-mata-800 rounded-2xl p-1.5" role="group" aria-label="Praças comparadas">
-                ${todas.map(id => {
-                    const on = c.ids.includes(id);
-                    return `<button data-act="comp-merc" data-arg="${id}" aria-pressed="${on}" title="${esc(comEstado(mercadoPor(id).nome))}" class="flex-1 basis-[22%] py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${on ? 'bg-ouro text-mata-950' : 'text-slate-300 hover:bg-mata-800'}"><span class="w-2.5 h-2.5 rounded-full" style="background:${corMercado(id)}"></span>${sig(id)}</button>`;
-                }).join('')}
-            </div>
-            <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Toque nas praças para comparar (até ${COMP.MAX}). Marcadas: ${c.ids.length}.`}</p>
+            <div id="comp-filtro-local" class="relative"></div>
+            <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Marque no filtro as praças para incluir ou excluir (até ${COMP.MAX}). No gráfico: ${c.ids.map(sig).join(', ')}.`}</p>
         </div>
 
         <div class="flex flex-wrap gap-1.5" role="group" aria-label="Período da comparação">
@@ -234,5 +271,7 @@ function renderComparar() {
             </table>
             ${maisBarata ? `<p class="text-xs text-slate-400 mt-2"><i class="fa-solid fa-arrow-down text-verde-claro mr-1"></i>Menor preço médio no período: <b class="text-white">${esc(nomeCurto(mercadoPor(maisBarata.id)))}</b>${est.filter(e => e.id !== maisBarata.id).map(e => ` · ${sig(e.id)} ${e.md > maisBarata.md ? '+' : ''}${((e.md / maisBarata.md - 1) * 100).toFixed(0)}%`).join('')}</p>` : ''}
         </div>`;
+    trazerFiltroLocal();
+    atualizarBotaoMercados();
     window.scrollTo(0, y);
 }

@@ -225,6 +225,7 @@ function aplicarMercados(ids) {
     salvarPrefs();
     atualizarBotaoMercados();
     renderizarGrid();
+    if (det && det.comp && typeof sincronizarComp === 'function') sincronizarComp();   // filtro usado na comparação
 }
 function marcarTodosMercados(marcar) {
     if (!marcar && mercadosSel.length) mercadosAntes = mercadosSel.slice();
@@ -542,6 +543,7 @@ function restaurarNavegacao() {
             const ids = ids0.length < 2 ? [...new Set([...ids0, ...todas])].slice(0, COMP.MAX) : ids0;
             det.comp = { ids, dias: (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias, aviso: '', unica: todas.length < 2 };
             renderComparar();
+            alinharFiltroComp();
         }
     } else {
         renderDetalhe();
@@ -573,6 +575,7 @@ function botoesPeriodo(pers, per) {
 }
 
 function renderDetalhe() {
+    if (typeof devolverFiltroLocal === 'function') devolverFiltroLocal();
     if (det.comp) return renderComparar();   // zoom do gráfico na comparação redesenha por aqui
     Graf.fmtCurta = Graf.fmtLonga = null;
     if (det.mercs.length > 1) return renderDetalheMulti();
