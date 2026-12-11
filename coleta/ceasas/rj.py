@@ -24,6 +24,10 @@ from .ba import NUM, ColetorBA, _linhas_de_palavras
 from .base import parse_data
 
 URL = os.environ.get("CEASA_RJ_URL", "https://www.rj.gov.br/ceasa/Cota%C3%A7%C3%A3o")
+# Repassador (Google Apps Script): o portal bloqueia os IPs do GitHub, então as páginas e os PDFs
+# são buscados pelo Google. Com RJ_RELAY_URL definida, o RJ roda na coleta da nuvem.
+RELAY_URL = os.environ.get("RJ_RELAY_URL", "").strip()
+RELAY_TOKEN = os.environ.get("RJ_RELAY_TOKEN", "").strip()
 MESES = {m: i for i, m in enumerate(
     ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto",
      "setembro", "outubro", "novembro", "dezembro"], 1)}
@@ -52,7 +56,35 @@ class ColetorRJ(ColetorBA):
     nome = "CEASA - Rio de Janeiro (RJ)"
     uf = "RJ"
     url_lista = URL
-    local = True   # o portal rj.gov.br bloqueia os IPs do GitHub: roda no runner do seu computador
+    # o portal rj.gov.br bloqueia os IPs do GitHub: sem repassador, roda no runner do seu computador
+    local = not RELAY_URL
+
+    def _abrir(self, page, url=None, tentativas=4):
+        if not RELAY_URL:
+            return super()._abrir(page, url, tentativas)
+        url = url or self.url_lista
+        for n in range(tentativas):
+            try:
+                status, corpo = via_repassador(url)
+                if status < 400:
+                    html = corpo.decode("utf-8", "replace")
+                    if "<a" in html:
+                        return html
+            except Exception as e:  # noqa: BLE001
+                status = str(e).splitlines()[0][:120]
+            print(f"[RJ] repassador, tentativa {n + 1}: {status}; aguardando para tentar de novo")
+            page.wait_for_timeout(5000 * (n + 1))
+        raise RuntimeError(f"o repassador não conseguiu abrir {url} ({status})")
+
+    def _baixar(self, page, url):
+        if not RELAY_URL:
+            return super()._baixar(page, url)
+        status, corpo = via_repassador(url)
+        if status == 404:
+            return None
+        if status >= 400:
+            raise RuntimeError(f"HTTP {status} ao baixar {url} (repassador)")
+        return corpo
 
     def datas(self, page):
         out = {}
@@ -125,6 +157,21 @@ class ColetorRJ(ColetorBA):
         print("anos:", _links(html, URL, lambda t: re.fullmatch(r"20\d{2}", t)))
         datas = self.datas(page)
         print(f"{len(datas)} boletins. Mais antigos/mais novos:", datas[:3], "...", datas[-3:])
+
+
+def via_repassador(url, timeout=90):
+    """(status, bytes) de uma URL do rj.gov.br buscada pelo Apps Script (RJ_RELAY_URL)."""
+    import base64
+    import json
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+
+    q = urlencode({"token": RELAY_TOKEN, "url": url})
+    with urlopen(Request(f"{RELAY_URL}?{q}", headers={"User-Agent": "coleta-ceasa"}), timeout=timeout) as r:
+        d = json.loads(r.read().decode("utf-8"))
+    if "erro" in d:
+        raise RuntimeError(f"repassador: {d['erro']}")
+    return int(d["status"]), base64.b64decode(d.get("b64") or "")
 
 
 def _links(html, base, filtro):
@@ -249,3 +296,23 @@ def embalagem_rj(u):
     if emb in (None, "UNID", "UN") or (emb in ("AMA", "MOL", "PCT") and peso < 2):
         return f"UN {num} KG"   # preço por unidade/maço
     return f"{'SC' if emb == 'SC' else 'CX'} {num} KG"   # preço da embalagem -> R$/kg
+
+
+if __name__ == "__main__":  # teste do repassador:  python -m coleta.ceasas.rj
+    if not RELAY_URL:
+        raise SystemExit("defina RJ_RELAY_URL e RJ_RELAY_TOKEN")
+    st, corpo = via_repassador(URL)
+    html = corpo.decode("utf-8", "replace")
+    anos = _links(html, URL, lambda t: re.fullmatch(r"20\d{2}", t))
+    print("status:", st, "| anos:", [a for a, _ in anos])
+    if st >= 400 or not anos:
+        print(html[:500])
+        raise SystemExit(1)
+    meses = _links(via_repassador(anos[0][1])[1].decode("utf-8", "replace"), anos[0][1], lambda t: _mes(t))
+    print("meses de", anos[0][0], ":", [m for m, _ in meses])
+    pdfs = [u for _t, u in _links(via_repassador(meses[0][1])[1].decode("utf-8", "replace"),
+                                   meses[0][1], lambda t: True) if u.lower().endswith(".pdf")]
+    print(len(pdfs), "PDFs no mês; baixando o primeiro...")
+    st, pdf = via_repassador(pdfs[0])
+    print("PDF:", st, len(pdf), "bytes, começa com %PDF:", pdf[:4] == b"%PDF")
+    print("linhas de preço:", sum(1 for *_x, c in linhas_do_pdf(pdf) if len(c) == 7))
