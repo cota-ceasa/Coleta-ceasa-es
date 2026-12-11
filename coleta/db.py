@@ -15,8 +15,9 @@ DIAS_RETENTAR = 4   # boletim "sem dados" de datas recentes é tentado de novo (
 
 
 class Conexao:
-    def __init__(self, raw, postgres):
-        self.raw, self.pg = raw, postgres
+    def __init__(self, raw, postgres, url=None):
+        self.raw, self.pg, self.url = raw, postgres, url
+        self.escrita_pendente = False   # houve INSERT/UPDATE/DELETE desde o último commit
         self.celulas_array = False   # no Neon antigo, linha_bruta.celulas é text[]
         self.bytes = 0               # estimativa de bytes trafegados (coleta/uso.py)
         import time
@@ -29,25 +30,51 @@ class Conexao:
         """date -> o que o banco espera (Postgres: date; SQLite: texto ISO)."""
         return data if self.pg else data.isoformat()
 
+    def _perdida(self, e):
+        """Conexão caiu (ex.: Neon encerra a sessão parada numa transação aberta)?"""
+        if not self.pg:
+            return False
+        import psycopg
+        return isinstance(e, psycopg.OperationalError) or self.raw.closed
+
+    def _reconectar(self):
+        try:
+            self.raw.close()
+        except Exception:
+            pass
+        print("[db] conexão com o banco caiu; reconectando")
+        self.raw = _conectar_pg(self.url)
+
+    def _rodar(self, fn, sql):
+        """Executa; se a conexão caiu e não há escrita sem commit a perder, reconecta e repete uma vez."""
+        escrita = sql.lstrip().split(None, 1)[0].upper() in ("INSERT", "UPDATE", "DELETE")
+        for tentativa in (1, 2):
+            cur = self.raw.cursor()
+            try:
+                fn(cur)
+                break
+            except Exception as e:
+                if tentativa == 1 and self._perdida(e) and not self.escrita_pendente:
+                    self._reconectar()
+                    continue
+                try:
+                    self.raw.rollback()   # sem isso o Postgres recusa todos os comandos seguintes
+                except Exception:
+                    pass
+                self.escrita_pendente = False
+                raise
+        if escrita:
+            self.escrita_pendente = True
+        return cur
+
     def executar(self, sql, params=()):
         self.bytes += 2048
-        cur = self.raw.cursor()
-        try:
-            cur.execute(self._sql(sql), params)
-        except Exception:
-            self.raw.rollback()   # sem isso o Postgres recusa todos os comandos seguintes
-            raise
-        return cur
+        return self._rodar(lambda cur: cur.execute(self._sql(sql), params), sql)
 
     def varios(self, sql, lista):
         self.bytes += 2048 * max(1, len(lista) // 500)
         if lista:
-            cur = self.raw.cursor()
-            try:
-                cur.executemany(self._sql(sql), lista)
-            except Exception:
-                self.raw.rollback()
-                raise
+            self._rodar(lambda cur: cur.executemany(self._sql(sql), lista), sql)
 
     def consultar(self, sql, params=()):
         linhas = self.executar(sql, params).fetchall()
@@ -57,6 +84,7 @@ class Conexao:
 
     def commit(self):
         self.raw.commit()
+        self.escrita_pendente = False
 
     def close(self):
         self.raw.close()
@@ -92,7 +120,7 @@ def _conectar_pg(url):
 def conectar():
     url = os.environ.get("DATABASE_URL", "").strip()
     if url:
-        conn = Conexao(_conectar_pg(url), True)
+        conn = Conexao(_conectar_pg(url), True, url)
     else:
         import sqlite3
         print(f"[db] DATABASE_URL não definida: usando o arquivo local {SQLITE_ARQ}")
