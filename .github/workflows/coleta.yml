@@ -143,8 +143,11 @@ jobs:
           CARGA_MAX: ${{ vars.CARGA_MAX }}
           PERFIL: ${{ inputs.perfil }}
           CEASAS: ${{ inputs.ceasas }}
+          # RJ bloqueia os IPs do GitHub: com o repassador (Apps Script) configurado, roda aqui;
+          # sem ele, roda no seu computador (coleta-local.yml)
+          RJ_RELAY_URL: ${{ secrets.RJ_RELAY_URL }}
+          RJ_RELAY_TOKEN: ${{ secrets.RJ_RELAY_TOKEN }}
         run: |
-          # RJ bloqueia os IPs do GitHub: roda no seu computador (coleta-local.yml)
           ARGS="--onde nuvem --max ${MAXIMO:-40} --perfil ${PERFIL:-computador}"
           if [ -n "$INICIO" ]; then ARGS="$ARGS --inicio $INICIO"; fi
           if [ "$RENORMALIZAR" = "true" ]; then ARGS="$ARGS --renormalizar"; fi
