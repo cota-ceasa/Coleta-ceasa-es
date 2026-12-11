@@ -2,9 +2,10 @@ name: Coleta CEASA
 
 on:
   schedule:
-    # todo dia, a cada 2 h das 06:00 às 22:00 de Brasília (UTC-3 = UTC 09:00-01:00)
-    - cron: "0 9-23/2 * * *"
-    - cron: "0 1 * * *"
+    # todo dia, a cada 2 h das 06:37 às 22:37 de Brasília (UTC-3 = UTC 09:37-01:37).
+    # Fora do minuto cheio: no :00 o GitHub atrasa ou descarta muitos agendamentos.
+    - cron: "37 9-23/2 * * *"
+    - cron: "37 1 * * *"
     # madrugada (03:17 de Brasília): coleta normal + carga do histórico, um ano a mais por vez,
     # enquanto o uso do Neon estiver abaixo de 60% do plano gratuito (coleta/uso.py)
     - cron: "17 6 * * *"
@@ -165,28 +166,41 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # Publica mesmo se a coleta falhar no meio, desde que o dados.json tenha sido gerado
+      # nesta execução (senão publicaria o arquivo antigo do repositório).
+      - name: Conferir se o dados.json foi gerado
+        id: exportou
+        if: ${{ always() && inputs.discover == '' && !inputs.diagnostico }}
+        run: |
+          if git diff --quiet -- docs/dados.json; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::dados.json não foi gerado nesta execução; app não publicado"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publicar app (GitHub Pages)
-        if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+        if: ${{ always() && steps.exportou.outputs.ok == 'true' }}
         uses: actions/configure-pages@v5
 
-      - if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+      - if: ${{ always() && steps.exportou.outputs.ok == 'true' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
 
       # O GitHub às vezes demora a "enxergar" o pacote recém-enviado ("No artifacts named
       # github-pages"). Espera um pouco antes de publicar e, se falhar, tenta mais uma vez.
-      - if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+      - if: ${{ always() && steps.exportou.outputs.ok == 'true' }}
         run: sleep 15
 
       - id: deploy
-        if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+        if: ${{ always() && steps.exportou.outputs.ok == 'true' }}
         continue-on-error: true
         uses: actions/deploy-pages@v4
 
-      - if: ${{ steps.deploy.outcome == 'failure' }}
+      - if: ${{ always() && steps.deploy.outcome == 'failure' }}
         run: sleep 60
 
       - id: deploy2
-        if: ${{ steps.deploy.outcome == 'failure' }}
+        if: ${{ always() && steps.deploy.outcome == 'failure' }}
         uses: actions/deploy-pages@v4
