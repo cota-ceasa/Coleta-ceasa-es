@@ -77,6 +77,31 @@ function telaExcluida() {
                 <button class="w-full bg-ouro text-mata-950 font-bold rounded-xl py-4 text-lg mt-5" onclick="fecharFolha()">Fechar</button></div>`;
 }
 
+// "Você é:" no cadastro (obrigatório). Guardado como tipo ('produtor' | 'revendedor' | 'mercado' | 'outro')
+// e, em "Outro profissional", tipoOutro com o texto digitado.
+const TIPOS_CLIENTE = [['produtor', 'Produtor Rural'], ['revendedor', 'Revendedor'], ['mercado', 'Dono de Mercado'], ['outro', 'Outro profissional']];
+function campoTipoCliente(f, cls) {
+    const op = TIPOS_CLIENTE.map(([v, t]) => `<label class="flex items-center gap-3 bg-mata-950 border border-mata-700 rounded-xl px-4 py-3 cursor-pointer has-[:checked]:border-ouro has-[:checked]:bg-mata-900">
+            <input type="radio" name="tc" value="${v}" class="accent-amber-400 w-5 h-5"${f.tipo === v ? ' checked' : ''}
+                   onchange="document.getElementById('tco-box').hidden = this.value !== 'outro'; if (this.value === 'outro') document.getElementById('tco').focus()">
+            <span class="text-slate-100 ${cls.txt}">${t}</span></label>`).join('');
+    return `<fieldset class="mb-4"><legend class="${cls.label}">Você é:</legend><div class="grid gap-2">${op}</div>
+            <div id="tco-box" class="mt-2"${f.tipo === 'outro' ? '' : ' hidden'}>
+                <label class="sr-only" for="tco">Qual profissão?</label>
+                <input id="tco" class="${cls.input}" style="margin-bottom:0" maxlength="60" placeholder="Qual? Ex.: nutricionista, cozinheiro" value="${esc(f.tipoOutro || '')}">
+            </div></fieldset>`;
+}
+// lê a escolha do formulário para f; devolve a mensagem de erro ou ''
+function lerTipoCliente(f) {
+    const r = document.querySelector('input[name="tc"]:checked');
+    f.tipo = r ? r.value : '';
+    f.tipoOutro = el('tco') ? el('tco').value.trim() : '';
+    if (!f.tipo) return 'Escolha o que você é: Produtor Rural, Revendedor, Dono de Mercado ou Outro profissional.';
+    if (f.tipo === 'outro' && !f.tipoOutro) return 'Escreva qual é a sua profissão.';
+    return '';
+}
+const dadosTipoCliente = (f) => f.tipo === 'outro' ? { tipo: 'outro', tipoOutro: f.tipoOutro } : { tipo: f.tipo };
+
 const AuthLocal = (() => {
     const K_USERS = 'cc-users', K_SESS = 'cc-sess';
     let usuario = null;                       // { id, nome } quando logado
@@ -87,7 +112,7 @@ const AuthLocal = (() => {
         if (d.length === 11 && d.startsWith('0') || d.length === 12 && d.startsWith('0')) d = d.slice(1);
         return d;
     };
-    let modo = 'in', erro = '', f = { nome: '', tel: '', id: '' }, recId = null;
+    let modo = 'in', erro = '', f = { nome: '', tel: '', id: '', tipo: '', tipoOutro: '' }, recId = null;
 
     const usuarios = () => lerLS(K_USERS, {});
     const sal = () => Array.from(crypto.getRandomValues(new Uint8Array(8))).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -124,7 +149,8 @@ const AuthLocal = (() => {
         const novo = modo === 'new';
         return topo(novo ? 'Criar acesso' : 'Entrar', novo ? 'Salve seus favoritos e preferências.' : 'Entre para ver seus produtos favoritos.') + erroH() +
             (novo ? `<label class="${LABEL}" for="nm">Seu nome</label><input id="nm" class="${INPUT}" autocomplete="name" value="${esc(f.nome)}">
-                     <label class="${LABEL}" for="ph">Telefone com DDD</label><input id="ph" type="tel" inputmode="tel" class="${INPUT}" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(f.tel)}">` : '') +
+                     <label class="${LABEL}" for="ph">Telefone com DDD</label><input id="ph" type="tel" inputmode="tel" class="${INPUT}" autocomplete="tel" placeholder="(27) 99999-9999" value="${esc(f.tel)}">
+                     ${campoTipoCliente(f, { label: LABEL, input: INPUT, txt: 'text-base' })}` : '') +
             `<label class="${LABEL}" for="em">Usuário (e-mail ou apelido)</label><input id="em" class="${INPUT}" autocapitalize="none" autocomplete="username" value="${esc(f.id)}">
              <label class="${LABEL}" for="pw">Senha</label><input id="pw" type="password" class="${INPUT}" autocomplete="${novo ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')Auth.enviar()">
              <button class="${BTN}" onclick="Auth.enviar()">${novo ? 'Criar acesso' : 'Entrar'}</button>
@@ -154,7 +180,8 @@ const AuthLocal = (() => {
             const novo = modo === 'new';
             const id = el('em').value.trim().toLowerCase(), pw = el('pw').value;
             f.id = id;
-            if (novo) { f.nome = el('nm').value.trim(); f.tel = el('ph').value; }
+            let erroTipo = '';
+            if (novo) { f.nome = el('nm').value.trim(); f.tel = el('ph').value; erroTipo = lerTipoCliente(f); }
             if (!id) return falha('Digite seu usuário.');
             if (!pw) return falha('Digite sua senha.');
             const u = usuarios();
@@ -162,17 +189,18 @@ const AuthLocal = (() => {
                 const tel = normTel(f.tel);
                 if (!f.nome) return falha('Digite seu nome.');
                 if (tel.length < 10 || tel.length > 11) return falha('Digite o telefone com DDD, por exemplo (27) 99999-9999 ou +55 27 99999-9999.');
+                if (erroTipo) return falha(erroTipo);
                 if (pw.length < 4) return falha('Use uma senha com pelo menos 4 caracteres.');
                 if (u[id]) return falha('Esse usuário já existe. Use "Já tenho acesso".');
                 const s = sal();
-                u[id] = { nome: f.nome, salt: s, hash: await hashSenha(s, pw), tel, prefs: aoCriarUsuario() };
+                u[id] = { nome: f.nome, ...dadosTipoCliente(f), salt: s, hash: await hashSenha(s, pw), tel, prefs: aoCriarUsuario() };
                 gravarLS(K_USERS, u);
-                f = { nome: '', tel: '', id: '' };
+                f = { nome: '', tel: '', id: '', tipo: '', tipoOutro: '' };
                 entrar(id);
             } else {
                 if (!u[id]) return falha('Usuário ou senha incorretos.');
                 if (await hashSenha(u[id].salt, pw) !== u[id].hash) return falha('Usuário ou senha incorretos.');
-                f = { nome: '', tel: '', id: '' };
+                f = { nome: '', tel: '', id: '', tipo: '', tipoOutro: '' };
                 entrar(id);
             }
         },
@@ -244,7 +272,7 @@ const AuthNuvem = (() => {
     const K_CACHE = 'cc-fb-sess';             // última sessão, para abrir o app já logado (e offline)
     const V = '10.14.1', SDK = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/firebasejs/${V}/firebase-${m}-compat.js`);
     let usuario = null, prefs = {}, fb = null, prontoP = null, timer = null;
-    let modo = 'in', erro = '', ocupado = false, f = { nome: '', tel: '' };
+    let modo = 'in', erro = '', ocupado = false, f = { nome: '', tel: '', tipo: '', tipoOutro: '' };
 
     const normTel = (t) => {
         let d = (t || '').replace(/\D/g, '');
@@ -319,6 +347,7 @@ const AuthNuvem = (() => {
         return topo(novo ? 'Criar acesso' : 'Entrar', novo ? 'Só precisa do seu nome, celular e uma senha. Não precisa de e-mail.' : 'Use o celular e a senha do seu cadastro.') + erroH() +
             (novo ? `<label class="${LABEL}" for="nm">Seu nome</label><input id="nm" class="${INPUT}" autocomplete="name" value="${esc(f.nome)}">` : '') +
             campoTel() +
+            (novo ? campoTipoCliente(f, { label: LABEL, input: INPUT, txt: 'text-lg' }) : '') +
             `<label class="${LABEL}" for="pw">${novo ? 'Crie uma senha (mínimo 6 números ou letras)' : 'Senha'}</label><input id="pw" type="password" class="${INPUT}" autocomplete="${novo ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')Auth.enviar()">
              ${botao(novo ? 'Criar acesso' : 'Entrar', 'Auth.enviar()')}
              <button class="${LNK}" onclick="Auth.modo('${novo ? 'in' : 'new'}')">${novo ? 'Já tenho acesso' : 'Criar um acesso novo'}</button>` +
@@ -345,7 +374,8 @@ const AuthNuvem = (() => {
         let d = {};
         try { const snap = await ref.get(); d = snap.exists ? snap.data() : {}; } catch (e) { console.warn(e); }
         if (novo) {
-            const extra = { nome: novo.nome, tel, uid: user.uid, entrou: firebase.firestore.FieldValue.serverTimestamp() };
+            const extra = { nome: novo.nome, tipo: novo.tipo, tel, uid: user.uid, entrou: firebase.firestore.FieldValue.serverTimestamp() };
+            if (novo.tipoOutro) extra.tipoOutro = novo.tipoOutro;
             if (!d.prefs) extra.prefs = novo.prefs;
             if (!d.criado) extra.criado = firebase.firestore.FieldValue.serverTimestamp();
             await ref.set(extra, { merge: true });
@@ -367,10 +397,12 @@ const AuthNuvem = (() => {
             if (ocupado) return;
             const novo = modo === 'new', pw = el('pw').value;
             f.tel = el('ph').value;
+            const erroTipo = novo ? lerTipoCliente(f) : '';
             if (novo) f.nome = el('nm').value.trim();
             const tel = normTel(f.tel);
             if (novo && !f.nome) return falha('Digite seu nome.');
             if (!telValido(tel)) return falha('Digite o celular com DDD, por exemplo (27) 99999-9999.');
+            if (erroTipo) return falha(erroTipo);
             if (!pw) return falha('Digite a senha.');
             if (novo && pw.length < 6) return falha('A senha precisa ter pelo menos 6 números ou letras.');
             ocupado = true; erro = ''; mostrar();
@@ -379,12 +411,12 @@ const AuthNuvem = (() => {
                 if (novo) {
                     const { user } = await auth.createUserWithEmailAndPassword(emailDe(tel), pw);
                     await user.updateProfile({ displayName: f.nome }).catch(() => {});
-                    await aoEntrar(user, { nome: f.nome, prefs: aoCriarUsuario() });
+                    await aoEntrar(user, { nome: f.nome, ...dadosTipoCliente(f), prefs: aoCriarUsuario() });
                 } else {
                     const { user } = await auth.signInWithEmailAndPassword(emailDe(tel), pw);
                     await aoEntrar(user);
                 }
-                ocupado = false; f = { nome: '', tel: '' };
+                ocupado = false; f = { nome: '', tel: '', tipo: '', tipoOutro: '' };
                 fecharFolha();
                 aoMudarUsuario();
             } catch (e) { falha(traduzir(e)); }
