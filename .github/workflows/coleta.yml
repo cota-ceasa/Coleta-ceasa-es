@@ -6,6 +6,9 @@ on:
     # Fora do minuto cheio: no :00 o GitHub atrasa ou descarta muitos agendamentos.
     - cron: "37 9-23/2 * * *"
     - cron: "37 1 * * *"
+    # extras de hora em hora no minuto 13, das 05:13 às 10:13 de Brasília (UTC 08:13-13:13):
+    # horário de maior uso do app
+    - cron: "13 8-13 * * *"
     # madrugada (03:17 de Brasília): coleta normal + carga do histórico, um ano a mais por vez,
     # enquanto o uso do Neon estiver abaixo de 60% do plano gratuito (coleta/uso.py)
     - cron: "17 6 * * *"
