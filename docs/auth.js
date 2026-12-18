@@ -164,7 +164,7 @@ const AuthLocal = (() => {
 
     function entrar(id) {
         const u = usuarios()[id];
-        usuario = { id, nome: u.nome };
+        usuario = { id, nome: u.nome, tipo: u.tipo || '' };
         gravarLS(K_SESS, id);
         fecharFolha();
         aoMudarUsuario();
@@ -248,7 +248,7 @@ const AuthLocal = (() => {
         // restaura a sessão salva neste aparelho
         restaurar() {
             const id = lerLS(K_SESS, null);
-            if (id && usuarios()[id]) usuario = { id, nome: usuarios()[id].nome };
+            if (id && usuarios()[id]) usuario = { id, nome: usuarios()[id].nome, tipo: usuarios()[id].tipo || '' };
         },
 
         lerPrefs() { return usuario ? (usuarios()[usuario.id].prefs || {}) : null; },
@@ -381,7 +381,7 @@ const AuthNuvem = (() => {
             await ref.set(extra, { merge: true });
             d = { ...d, ...extra };
         }
-        usuario = { uid: user.uid, tel, id: fmtTel(tel), nome: d.nome || user.displayName || fmtTel(tel) };
+        usuario = { uid: user.uid, tel, id: fmtTel(tel), nome: d.nome || user.displayName || fmtTel(tel), tipo: d.tipo || '' };
         prefs = d.prefs || {};
         guardarSessao();
     }
@@ -461,7 +461,7 @@ const AuthNuvem = (() => {
 
         restaurar() {
             const c = lerLS(K_CACHE, null);
-            if (c && c.tel) { usuario = { uid: c.uid, tel: c.tel, id: c.id, nome: c.nome }; prefs = c.prefs || {}; }
+            if (c && c.tel) { usuario = { uid: c.uid, tel: c.tel, id: c.id, nome: c.nome, tipo: c.tipo || '' }; prefs = c.prefs || {}; }
             pronto().then(({ auth }) => {
                 // só a primeira resposta interessa: depois, entrar e sair já atualizam o estado
                 const parar = auth.onAuthStateChanged(async (user) => {
