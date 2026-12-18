@@ -80,20 +80,56 @@ function agregarComp(pts, porMes) {
     return [...acc.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, [s, n]]) => ({ d, v: s / n }));
 }
 
+// Praças da comparação: as do CLIENTE (marcadas no filtro de locais) que têm o item ou, se não têm,
+// o mesmo produto de outro tipo (aí o cliente escolhe o tipo no quadro "Produtos semelhantes").
+// O filtro do cliente nunca é alterado aqui. Se sobrar espaço (até COMP.MAX), outras praças aparecem
+// como SUGESTÕES para tocar e incluir, capitais primeiro. Se as praças do cliente derem só uma linha,
+// a primeira sugestão entra no gráfico para haver comparação.
+function montarComp(it, dias, antes) {
+    const origens = pracasDoItem(it), grupos = semelhantesDoItem(it, origens);
+    const minhas = mercadosSel.filter(id => origens.includes(id) || grupos[id]);
+    const c = { ids: [], dias, aviso: '', unica: false, extras: (antes && antes.extras) || [] };
+    if (antes && antes.sim) c.sim = antes.sim;
+    const sem = mercadosSel.filter(id => !minhas.includes(id));
+    c.ids = minhas.slice(0, COMP.MAX);
+    // nenhuma praça do cliente tem o produto: parte da praça do detalhe (ou da primeira que tem o item)
+    if (!c.ids.length) c.ids = (det.mercs || []).filter(id => origens.includes(id)).slice(0, 1);
+    if (!c.ids.length) c.ids = origens.slice(0, 1);
+    // sugestões já tocadas pelo cliente continuam no gráfico enquanto houver espaço
+    for (const id of c.extras) if (c.ids.length < COMP.MAX && !c.ids.includes(id)) c.ids.push(id);
+    if (c.ids.length < 2) {
+        const sug = sugestoesComp(c, it)[0];
+        if (sug) c.ids.push(sug);
+    }
+    if (c.ids.some(id => !origens.includes(id)) && !c.sim) prepararSim(c, it);
+    c.ids = dados.mercados.map(m => m.id).filter(id => c.ids.includes(id));
+    c.unica = origens.length < 2 && !Object.keys(grupos).length;   // nem o item nem semelhantes em outra praça
+    c.aviso = [sem.length ? `${sem.map(sig).join(', ')}: sem cotação de ${it.p}.` : '',
+               minhas.length > COMP.MAX ? `Máximo de ${COMP.MAX} praças: mostrando as ${COMP.MAX} primeiras marcadas.` : ''].filter(Boolean).join(' ');
+    return c;
+}
+// outras praças com o item ou com semelhante, fora do gráfico: capitais primeiro, depois as que têm
+// o próprio item, depois a ordem da lista de locais
+function sugestoesComp(c, it) {
+    const origens = pracasDoItem(it), grupos = semelhantesDoItem(it, origens), vaga = COMP.MAX - c.ids.length;
+    if (vaga <= 0) return [];
+    const peso = id => (ehCapital(mercadoPor(id)) ? 0 : 2) + (origens.includes(id) ? 0 : 1);
+    return dados.mercados.map(m => m.id)
+        .filter(id => !c.ids.includes(id) && (origens.includes(id) || grupos[id]))
+        .map((id, ordem) => ({ id, ordem }))
+        .sort((a, b) => peso(a.id) - peso(b.id) || a.ordem - b.ordem)
+        .slice(0, vaga).map(x => x.id);
+}
 function abrirComparar() {
-    const it = itemPorChave(det.key), todas = pracasDoItem(it);
-    let ids = det.mercs.filter(id => todas.includes(id)).slice(0, COMP.MAX);
-    if (ids.length < 2) ids = [...new Set([...ids, ...todas])].slice(0, COMP.MAX);
-    det.comp = { ids, dias: (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias, aviso: '', unica: todas.length < 2 };
+    const it = itemPorChave(det.key);
+    det.comp = montarComp(it, (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias);
     Graf.zoomH = null;
     history.pushState({ det: det.key, comp: true }, '');
     renderComparar();
-    alinharFiltroComp();
     window.scrollTo(0, 0);
 }
 // O filtro de locais da página principal (o mesmo botão e quadro) também fica nesta página:
-// as praças marcadas nele são as comparadas (até 5). Praça sem o item mas com o mesmo produto de
-// outro tipo entra como "semelhante"; praça sem o produto avisa.
+// as praças marcadas nele são as comparadas (até 5).
 const _casaFiltro = {};
 function trazerFiltroLocal() {
     const alvo = el('comp-filtro-local'), f = el('btn-mercado') && el('btn-mercado').parentElement;
@@ -105,24 +141,24 @@ function devolverFiltroLocal() {
     const f = el('btn-mercado') && el('btn-mercado').parentElement;
     if (f && _casaFiltro.pai && f.parentElement !== _casaFiltro.pai) _casaFiltro.pai.insertBefore(f, _casaFiltro.prox);
 }
+// o cliente mudou o filtro de locais: refaz a comparação com as praças dele
 function sincronizarComp() {
     const c = det && det.comp;
-    if (!c || c.unica) return;
-    const it = itemPorChave(det.key), origens = pracasDoItem(it), sem = semelhantesDoItem(it, origens);
-    const com = mercadosSel.filter(id => origens.includes(id) || sem[id]);
-    const sem_dado = mercadosSel.filter(id => !com.includes(id));
-    if (com.some(id => !origens.includes(id)) && !c.sim) prepararSim(c, it);
-    c.ids = com.length ? com.slice(0, COMP.MAX) : origens.slice(0, 1);
-    c.aviso = [sem_dado.length ? `${sem_dado.map(sig).join(', ')}: sem cotação de ${it.p}.` : '',
-               com.length > COMP.MAX ? `Máximo de ${COMP.MAX} praças: mostrando as ${COMP.MAX} primeiras marcadas.` : ''].filter(Boolean).join(' ');
+    if (!c) return;
+    const it = itemPorChave(det.key);
+    det.comp = montarComp(it, c.dias, { sim: c.sim, extras: (c.extras || []).filter(id => !mercadosSel.includes(id)) });
     Graf.zoomH = null;
     renderComparar();
 }
-// ao abrir: as praças do gráfico também ficam marcadas no filtro (um só lugar de verdade)
-function alinharFiltroComp() {
-    if (!det || !det.comp || det.comp.unica) return;
-    const faltam = det.comp.ids.filter(id => !mercadosSel.includes(id));
-    if (faltam.length) aplicarMercados([...mercadosSel, ...faltam]);
+// toque numa sugestão: entra no gráfico sem mexer no filtro do cliente
+function incluirSugestaoComp(id) {
+    const c = det.comp, it = itemPorChave(det.key);
+    if (!c || c.ids.includes(id) || c.ids.length >= COMP.MAX) return;
+    c.extras = [...(c.extras || []), id];
+    c.ids = dados.mercados.map(m => m.id).filter(x => x === id || c.ids.includes(x));
+    if (!pracasDoItem(it).includes(id) && !c.sim) prepararSim(c, it);
+    Graf.zoomH = null;
+    renderComparar();
 }
 function fecharComparar() {
     devolverFiltroLocal();
@@ -162,7 +198,6 @@ function prepararSim(c, it) {
 function compararSemelhantes() {
     const c = det.comp, it = itemPorChave(det.key);
     prepararSim(c, it);
-    if (c.unica) c.ids = c.sim.ids.slice(0, COMP.MAX);
     c.unica = false;
     c.aviso = '';
     Graf.zoomH = null;
@@ -246,6 +281,11 @@ function renderComparar() {
         <div>
             <div id="comp-filtro-local" class="relative"></div>
             <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Marque no filtro as praças para incluir ou excluir (até ${COMP.MAX}). No gráfico: ${c.ids.map(sig).join(', ')}.`}</p>
+            ${(() => {
+                const sug = sugestoesComp(c, it);
+                return sug.length ? `<div class="mt-2 px-1"><p class="text-xs text-slate-400 mb-1.5">Sugestões para comparar (toque para incluir):</p>
+                    <div class="flex flex-wrap gap-1.5">${sug.map(id => `<button data-act="comp-add" data-arg="${id}" class="flex-none px-3 py-1.5 rounded-full text-xs font-semibold border border-mata-700 bg-mata-900 text-slate-200 hover:border-verde/60 whitespace-nowrap"><i class="fa-solid fa-plus mr-1 text-[10px]"></i>${esc(sig(id))}${ehCapital(mercadoPor(id)) ? ' <span class="text-[10px] text-ouro uppercase">capital</span>' : ''}</button>`).join('')}</div></div>` : '';
+            })()}
         </div>
 
         <div class="flex flex-wrap gap-1.5" role="group" aria-label="Período da comparação">
