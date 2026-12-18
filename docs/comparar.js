@@ -82,8 +82,8 @@ function agregarComp(pts, porMes) {
 
 // Praças da comparação: as do CLIENTE (marcadas no filtro de locais) que têm o item ou, se não têm,
 // o mesmo produto de outro tipo (aí o cliente escolhe o tipo no quadro "Produtos semelhantes").
-// O filtro do cliente nunca é alterado aqui. Se sobrar espaço (até COMP.MAX), outras praças aparecem
-// como SUGESTÕES para tocar e incluir, capitais primeiro. Se as praças do cliente derem só uma linha,
+// O filtro do cliente nunca é alterado aqui. Se sobrar espaço (até COMP.MAX), as capitais mais próximas
+// aparecem como SUGESTÕES para tocar e incluir. Se as praças do cliente derem só uma linha,
 // a primeira sugestão entra no gráfico para haver comparação.
 function montarComp(it, dias, antes) {
     const origens = pracasDoItem(it), grupos = semelhantesDoItem(it, origens);
@@ -108,16 +108,33 @@ function montarComp(it, dias, antes) {
                minhas.length > COMP.MAX ? `Máximo de ${COMP.MAX} praças: mostrando as ${COMP.MAX} primeiras marcadas.` : ''].filter(Boolean).join(' ');
     return c;
 }
-// outras praças com o item ou com semelhante, fora do gráfico: capitais primeiro, depois as que têm
-// o próprio item, depois a ordem da lista de locais
+// coordenadas (lat, lon) das capitais: a distância entre praças usa a capital do estado de cada uma
+const COORD_UF = {
+    AC: [-9.97, -67.81], AL: [-9.67, -35.74], AM: [-3.12, -60.02], AP: [0.03, -51.07], BA: [-12.97, -38.50],
+    CE: [-3.73, -38.52], DF: [-15.79, -47.88], ES: [-20.32, -40.34], GO: [-16.69, -49.26], MA: [-2.53, -44.30],
+    MG: [-19.92, -43.94], MS: [-20.46, -54.62], MT: [-15.60, -56.10], PA: [-1.46, -48.50], PB: [-7.12, -34.86],
+    PE: [-8.05, -34.88], PI: [-5.09, -42.80], PR: [-25.43, -49.27], RJ: [-22.91, -43.17], RN: [-5.79, -35.21],
+    RO: [-8.76, -63.90], RR: [2.82, -60.67], RS: [-30.03, -51.23], SC: [-27.59, -48.55], SE: [-10.91, -37.07],
+    SP: [-23.55, -46.63], TO: [-10.18, -48.33]
+};
+function kmEntre(idA, idB) {
+    const a = COORD_UF[ufDe(mercadoPor(idA))], b = COORD_UF[ufDe(mercadoPor(idB))];
+    if (!a || !b) return Infinity;
+    const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+}
+// sugestões fora do gráfico: só CAPITAIS com o item ou com o mesmo produto de outro tipo, das mais
+// próximas para as mais distantes das praças do cliente (ou das que já estão no gráfico)
 function sugestoesComp(c, it) {
     const origens = pracasDoItem(it), grupos = semelhantesDoItem(it, origens), vaga = COMP.MAX - c.ids.length;
     if (vaga <= 0) return [];
-    const peso = id => (ehCapital(mercadoPor(id)) ? 0 : 2) + (origens.includes(id) ? 0 : 1);
+    const ref = mercadosSel.length ? mercadosSel : c.ids;
+    const dist = id => Math.min(...ref.map(r => kmEntre(id, r)));
     return dados.mercados.map(m => m.id)
-        .filter(id => !c.ids.includes(id) && (origens.includes(id) || grupos[id]))
-        .map((id, ordem) => ({ id, ordem }))
-        .sort((a, b) => peso(a.id) - peso(b.id) || a.ordem - b.ordem)
+        .filter(id => !c.ids.includes(id) && ehCapital(mercadoPor(id)) && (origens.includes(id) || grupos[id]))
+        .map(id => ({ id, km: dist(id) }))
+        .sort((a, b) => a.km - b.km)
         .slice(0, vaga).map(x => x.id);
 }
 function abrirComparar() {
@@ -283,8 +300,8 @@ function renderComparar() {
             <p class="text-xs ${c.aviso ? 'text-rose-400 font-semibold' : 'text-slate-500'} mt-1.5 px-1">${c.aviso || `Marque no filtro as praças para incluir ou excluir (até ${COMP.MAX}). No gráfico: ${c.ids.map(sig).join(', ')}.`}</p>
             ${(() => {
                 const sug = sugestoesComp(c, it);
-                return sug.length ? `<div class="mt-2 px-1"><p class="text-xs text-slate-400 mb-1.5">Sugestões para comparar (toque para incluir):</p>
-                    <div class="flex flex-wrap gap-1.5">${sug.map(id => `<button data-act="comp-add" data-arg="${id}" class="flex-none px-3 py-1.5 rounded-full text-xs font-semibold border border-mata-700 bg-mata-900 text-slate-200 hover:border-verde/60 whitespace-nowrap"><i class="fa-solid fa-plus mr-1 text-[10px]"></i>${esc(sig(id))}${ehCapital(mercadoPor(id)) ? ' <span class="text-[10px] text-ouro uppercase">capital</span>' : ''}</button>`).join('')}</div></div>` : '';
+                return sug.length ? `<div class="mt-2 px-1"><p class="text-xs text-slate-400 mb-1.5">Capitais mais próximas para comparar (toque para incluir):</p>
+                    <div class="flex flex-wrap gap-1.5">${sug.map(id => `<button data-act="comp-add" data-arg="${id}" class="flex-none px-3 py-1.5 rounded-full text-xs font-semibold border border-mata-700 bg-mata-900 text-slate-200 hover:border-verde/60 whitespace-nowrap"><i class="fa-solid fa-plus mr-1 text-[10px]"></i>${esc(sig(id))}</button>`).join('')}</div></div>` : '';
             })()}
         </div>
 
