@@ -539,11 +539,8 @@ function restaurarNavegacao() {
         if (!history.state || !history.state.det) history.replaceState({ det: chave }, '');
         if (v === 'anual') { ANUAL.zoom = null; det.anual = { mid: det.mercs[0] }; renderAnual(); }
         else {
-            const ids0 = det.mercs.filter(id => todas.includes(id)).slice(0, COMP.MAX);
-            const ids = ids0.length < 2 ? [...new Set([...ids0, ...todas])].slice(0, COMP.MAX) : ids0;
-            det.comp = { ids, dias: (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias, aviso: '', unica: todas.length < 2 };
+            det.comp = montarComp(it, (PERIODOS.find(p => p.dias === periodoDias) || PERIODOS[0]).dias);
             renderComparar();
-            alinharFiltroComp();
         }
     } else {
         renderDetalhe();
@@ -788,6 +785,7 @@ document.addEventListener('click', (e) => {
         case 'comp-merc': alternarPracaComp(arg); break;
         case 'comp-per': periodoComp(arg); break;
         case 'comp-sim': compararSemelhantes(); break;
+        case 'comp-add': incluirSugestaoComp(arg); break;
         case 'anual-merc': det.anual.mid = arg; ANUAL.zoom = null; renderAnual(); break;
         case 'anual-ano': alternarAnoAnual(arg); break;
         case 'mais': abrirFolha(`
