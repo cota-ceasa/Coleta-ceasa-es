@@ -108,7 +108,7 @@ function montarComp(it, dias, antes) {
                minhas.length > COMP.MAX ? `Máximo de ${COMP.MAX} praças: mostrando as ${COMP.MAX} primeiras marcadas.` : ''].filter(Boolean).join(' ');
     return c;
 }
-// coordenadas (lat, lon) das capitais: a distância entre praças usa a capital do estado de cada uma
+// coordenadas (lat, lon) das capitais: reserva para praça ou DDD sem coordenada própria
 const COORD_UF = {
     AC: [-9.97, -67.81], AL: [-9.67, -35.74], AM: [-3.12, -60.02], AP: [0.03, -51.07], BA: [-12.97, -38.50],
     CE: [-3.73, -38.52], DF: [-15.79, -47.88], ES: [-20.32, -40.34], GO: [-16.69, -49.26], MA: [-2.53, -44.30],
@@ -124,16 +124,51 @@ const UF_DDD = {};
  ['MT', '65 66'], ['MS', '67'], ['AC', '68'], ['RO', '69'], ['BA', '71 73 74 75 77'], ['SE', '79'], ['PE', '81 87'],
  ['AL', '82'], ['PB', '83'], ['RN', '84'], ['CE', '85 88'], ['PI', '86 89'], ['PA', '91 93 94'], ['AM', '92 97'],
  ['RR', '95'], ['AP', '96'], ['MA', '98 99']].forEach(([uf, ddds]) => ddds.split(' ').forEach(d => { UF_DDD[d] = uf; }));
-// local do cliente: a capital do estado do DDD do celular do cadastro (null sem cadastro ou DDD desconhecido)
+// cidade principal de cada DDD (lat, lon): o local do cliente é a cidade-polo da área do DDD dele
+const COORD_DDD = {
+    11: [-23.55, -46.63], 12: [-23.18, -45.89], 13: [-23.96, -46.33], 14: [-22.31, -49.06], 15: [-23.50, -47.46],
+    16: [-21.18, -47.81], 17: [-20.82, -49.38], 18: [-22.12, -51.39], 19: [-22.91, -47.06],
+    21: [-22.91, -43.17], 22: [-21.75, -41.32], 24: [-22.52, -44.10], 27: [-20.32, -40.34], 28: [-20.85, -41.11],
+    31: [-19.92, -43.94], 32: [-21.76, -43.35], 33: [-18.85, -41.95], 34: [-18.92, -48.28], 35: [-21.55, -45.43],
+    37: [-20.14, -44.88], 38: [-16.73, -43.86],
+    41: [-25.43, -49.27], 42: [-25.09, -50.16], 43: [-23.31, -51.16], 44: [-23.42, -51.94], 45: [-24.96, -53.46],
+    46: [-26.23, -52.67], 47: [-26.30, -48.85], 48: [-27.59, -48.55], 49: [-27.10, -52.62],
+    51: [-30.03, -51.23], 53: [-31.77, -52.34], 54: [-29.17, -51.18], 55: [-29.69, -53.81],
+    61: [-15.79, -47.88], 62: [-16.69, -49.26], 63: [-10.18, -48.33], 64: [-17.80, -50.93], 65: [-15.60, -56.10],
+    66: [-16.47, -54.64], 67: [-20.46, -54.62], 68: [-9.97, -67.81], 69: [-8.76, -63.90],
+    71: [-12.97, -38.50], 73: [-14.79, -39.28], 74: [-9.41, -40.50], 75: [-12.27, -38.97], 77: [-14.86, -40.84],
+    79: [-10.91, -37.07], 81: [-8.05, -34.88], 82: [-9.67, -35.74], 83: [-7.12, -34.86], 84: [-5.79, -35.21],
+    85: [-3.73, -38.52], 86: [-5.09, -42.80], 87: [-9.39, -40.50], 88: [-7.21, -39.32], 89: [-7.08, -41.47],
+    91: [-1.46, -48.50], 92: [-3.12, -60.02], 93: [-2.44, -54.71], 94: [-5.37, -49.12], 95: [2.82, -60.67],
+    96: [0.03, -51.07], 97: [-3.35, -64.71], 98: [-2.53, -44.30], 99: [-5.53, -47.48]
+};
+// cidade de cada praça (lat, lon); praça fora da lista usa a capital do estado dela
+const COORD_PRACA = {
+    BA: [-12.97, -38.50], CE: [-3.87, -38.63], CRI: [-7.21, -39.32], TIA: [-3.73, -40.99], DF: [-15.79, -47.88],
+    ES: [-20.32, -40.34], GO: [-16.69, -49.26], BH: [-19.93, -44.05], MG: [-19.93, -44.05], JF: [-21.76, -43.35],
+    UDI: [-18.92, -48.28], CAR: [-19.79, -42.14], GV: [-18.85, -41.95], BAR: [-21.23, -43.77], UBA: [-19.75, -47.93],
+    MS: [-20.46, -54.62], CGR: [-20.46, -54.62], MT: [-15.60, -56.10], PE: [-8.05, -34.88],
+    CWB: [-25.43, -49.27], MGA: [-23.42, -51.94], LDA: [-23.31, -51.16], FOZ: [-25.55, -54.59], CVL: [-24.96, -53.46],
+    MCZ: [-9.67, -35.74], JUA: [-9.41, -40.50], SLZ: [-2.53, -44.30], JPA: [-7.12, -34.86], PTS: [-7.02, -37.28],
+    CRU: [-8.28, -35.98], CXS: [-29.17, -51.18], CPS: [-22.91, -47.06], ATB: [-21.21, -50.43], ARQ: [-21.79, -48.18],
+    BAU: [-22.31, -49.06], FRA: [-20.54, -47.40], MRL: [-22.21, -49.95], PIR: [-22.73, -47.65], PPR: [-22.12, -51.39],
+    RPO: [-21.18, -47.81], SJC: [-23.18, -45.89], SJR: [-20.82, -49.38], SOR: [-23.50, -47.46], PMW: [-10.18, -48.33],
+    RJ: [-22.91, -43.17], RN: [-5.79, -35.21], RS: [-30.03, -51.23], SC: [-27.61, -48.63], SE: [-10.91, -37.07],
+    SP: [-23.55, -46.63]
+};
+const coordTel = (tel) => {
+    const t = String(tel || '').replace(/\D/g, ''), ddd = t.slice(0, 2);
+    return t.length >= 10 ? COORD_DDD[ddd] || COORD_UF[UF_DDD[ddd]] || null : null;
+};
+// local do cliente: a cidade-polo do DDD do celular do cadastro (null sem cadastro ou DDD desconhecido)
 function coordCliente() {
     const u = typeof Auth !== 'undefined' && Auth.usuario();
-    const tel = u && String(u.tel || '').replace(/\D/g, '');
-    return tel && tel.length >= 10 ? COORD_UF[UF_DDD[tel.slice(0, 2)]] || null : null;
+    return u ? coordTel(u.tel) : null;
 }
-const coordPraca = id => COORD_UF[ufDe(mercadoPor(id))];
-// praça mais próxima do DDD de um celular (empate no mesmo estado: a capital); null se não souber
+const coordPraca = id => COORD_PRACA[id] || COORD_UF[ufDe(mercadoPor(id))];
+// praça mais próxima da cidade-polo do DDD de um celular (empate: a capital); null se não souber
 function pracaDoTelefone(tel) {
-    const t = String(tel || '').replace(/\D/g, ''), local = t.length >= 10 && COORD_UF[UF_DDD[t.slice(0, 2)]];
+    const local = coordTel(tel);
     if (!local || !dados) return null;
     const lista = dados.mercados.map((m, ordem) => ({ id: m.id, km: kmCoord(coordPraca(m.id), local), cap: ehCapital(m) ? 0 : 1, ordem }))
         .filter(x => x.km < Infinity)
