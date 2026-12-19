@@ -117,20 +117,35 @@ const COORD_UF = {
     RO: [-8.76, -63.90], RR: [2.82, -60.67], RS: [-30.03, -51.23], SC: [-27.59, -48.55], SE: [-10.91, -37.07],
     SP: [-23.55, -46.63], TO: [-10.18, -48.33]
 };
-function kmEntre(idA, idB) {
-    const a = COORD_UF[ufDe(mercadoPor(idA))], b = COORD_UF[ufDe(mercadoPor(idB))];
+// estado de cada DDD (o 61 também atende parte de GO; fica DF)
+const UF_DDD = {};
+[['SP', '11 12 13 14 15 16 17 18 19'], ['RJ', '21 22 24'], ['ES', '27 28'], ['MG', '31 32 33 34 35 37 38'],
+ ['PR', '41 42 43 44 45 46'], ['SC', '47 48 49'], ['RS', '51 53 54 55'], ['DF', '61'], ['GO', '62 64'], ['TO', '63'],
+ ['MT', '65 66'], ['MS', '67'], ['AC', '68'], ['RO', '69'], ['BA', '71 73 74 75 77'], ['SE', '79'], ['PE', '81 87'],
+ ['AL', '82'], ['PB', '83'], ['RN', '84'], ['CE', '85 88'], ['PI', '86 89'], ['PA', '91 93 94'], ['AM', '92 97'],
+ ['RR', '95'], ['AP', '96'], ['MA', '98 99']].forEach(([uf, ddds]) => ddds.split(' ').forEach(d => { UF_DDD[d] = uf; }));
+// local do cliente: a capital do estado do DDD do celular do cadastro (null sem cadastro ou DDD desconhecido)
+function coordCliente() {
+    const u = typeof Auth !== 'undefined' && Auth.usuario();
+    const tel = u && String(u.tel || '').replace(/\D/g, '');
+    return tel && tel.length >= 10 ? COORD_UF[UF_DDD[tel.slice(0, 2)]] || null : null;
+}
+const coordPraca = id => COORD_UF[ufDe(mercadoPor(id))];
+function kmEntre(idA, idB) { return kmCoord(coordPraca(idA), coordPraca(idB)); }
+function kmCoord(a, b) {
     if (!a || !b) return Infinity;
     const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
     return 12742 * Math.asin(Math.sqrt(h));
 }
 // sugestões fora do gráfico: só CAPITAIS com o item ou com o mesmo produto de outro tipo, das mais
-// próximas para as mais distantes das praças do cliente (ou das que já estão no gráfico)
+// próximas para as mais distantes do cliente (DDD do cadastro) ou, sem cadastro, das praças dele
 function sugestoesComp(c, it) {
     const origens = pracasDoItem(it), grupos = semelhantesDoItem(it, origens), vaga = COMP.MAX - c.ids.length;
     if (vaga <= 0) return [];
-    const ref = mercadosSel.length ? mercadosSel : c.ids;
-    const dist = id => Math.min(...ref.map(r => kmEntre(id, r)));
+    // com cadastro: distância até a capital do estado do DDD do cliente; sem: até as praças dele
+    const local = coordCliente(), ref = mercadosSel.length ? mercadosSel : c.ids;
+    const dist = id => local ? kmCoord(coordPraca(id), local) : Math.min(...ref.map(r => kmEntre(id, r)));
     return dados.mercados.map(m => m.id)
         .filter(id => !c.ids.includes(id) && ehCapital(mercadoPor(id)) && (origens.includes(id) || grupos[id]))
         .map(id => ({ id, km: dist(id) }))
