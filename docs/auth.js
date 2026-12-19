@@ -164,7 +164,7 @@ const AuthLocal = (() => {
 
     function entrar(id) {
         const u = usuarios()[id];
-        usuario = { id, nome: u.nome, tipo: u.tipo || '' };
+        usuario = { id, nome: u.nome, tipo: u.tipo || '', tel: u.tel || '' };
         gravarLS(K_SESS, id);
         fecharFolha();
         aoMudarUsuario();
@@ -248,7 +248,7 @@ const AuthLocal = (() => {
         // restaura a sessão salva neste aparelho
         restaurar() {
             const id = lerLS(K_SESS, null);
-            if (id && usuarios()[id]) usuario = { id, nome: usuarios()[id].nome, tipo: usuarios()[id].tipo || '' };
+            if (id && usuarios()[id]) usuario = { id, nome: usuarios()[id].nome, tipo: usuarios()[id].tipo || '', tel: usuarios()[id].tel || '' };
         },
 
         lerPrefs() { return usuario ? (usuarios()[usuario.id].prefs || {}) : null; },
