@@ -193,7 +193,7 @@ const AuthLocal = (() => {
                 if (pw.length < 4) return falha('Use uma senha com pelo menos 4 caracteres.');
                 if (u[id]) return falha('Esse usuário já existe. Use "Já tenho acesso".');
                 const s = sal();
-                u[id] = { nome: f.nome, ...dadosTipoCliente(f), salt: s, hash: await hashSenha(s, pw), tel, prefs: aoCriarUsuario() };
+                u[id] = { nome: f.nome, ...dadosTipoCliente(f), salt: s, hash: await hashSenha(s, pw), tel, prefs: aoCriarUsuario(tel) };
                 gravarLS(K_USERS, u);
                 f = { nome: '', tel: '', id: '', tipo: '', tipoOutro: '' };
                 entrar(id);
@@ -411,7 +411,7 @@ const AuthNuvem = (() => {
                 if (novo) {
                     const { user } = await auth.createUserWithEmailAndPassword(emailDe(tel), pw);
                     await user.updateProfile({ displayName: f.nome }).catch(() => {});
-                    await aoEntrar(user, { nome: f.nome, ...dadosTipoCliente(f), prefs: aoCriarUsuario() });
+                    await aoEntrar(user, { nome: f.nome, ...dadosTipoCliente(f), prefs: aoCriarUsuario(tel) });
                 } else {
                     const { user } = await auth.signInWithEmailAndPassword(emailDe(tel), pw);
                     await aoEntrar(user);
