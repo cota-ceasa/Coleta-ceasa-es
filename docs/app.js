@@ -38,7 +38,9 @@ function carregarPrefs() {
         ? (Auth.lerPrefs() || {})
         : lerLS(LS_ANON, { favs: lerLS('favs_ceasa_v2', []), mercado: lerLS('mercado_ceasa', 'ES') });
     favoritos = Array.isArray(p.favs) ? p.favs : [];
-    mercadosSel = Array.isArray(p.mercados) && p.mercados.length ? p.mercados : [p.mercado || 'ES'];
+    const u = Auth.usuario(), semPraca = !(Array.isArray(p.mercados) && p.mercados.length) && !p.mercado;
+    const perto = u && semPraca && typeof pracaDoTelefone === 'function' ? pracaDoTelefone(u.tel) : null;
+    mercadosSel = perto ? [perto] : Array.isArray(p.mercados) && p.mercados.length ? p.mercados : [p.mercado || 'ES'];
     if (dados) {
         const chaves = new Set(dados.itens.map(i => i.k));
         favoritos = favoritos.filter(k => chaves.has(k));
@@ -47,7 +49,12 @@ function carregarPrefs() {
     }
 }
 // chamadas pelo auth.js
-function aoCriarUsuario() { return { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0] }; }
+// cadastro novo: a primeira praça selecionada é a mais próxima do DDD do celular
+function aoCriarUsuario(tel) {
+    const perto = typeof pracaDoTelefone === 'function' ? pracaDoTelefone(tel) : null;
+    if (perto) mercadosSel = [perto];
+    return { favs: favoritos, mercados: mercadosSel, mercado: mercadosSel[0] };
+}
 function aoMudarUsuario() {
     carregarPrefs();
     apenasFavoritos = false;

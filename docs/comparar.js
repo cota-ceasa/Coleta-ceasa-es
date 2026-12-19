@@ -131,6 +131,15 @@ function coordCliente() {
     return tel && tel.length >= 10 ? COORD_UF[UF_DDD[tel.slice(0, 2)]] || null : null;
 }
 const coordPraca = id => COORD_UF[ufDe(mercadoPor(id))];
+// praça mais próxima do DDD de um celular (empate no mesmo estado: a capital); null se não souber
+function pracaDoTelefone(tel) {
+    const t = String(tel || '').replace(/\D/g, ''), local = t.length >= 10 && COORD_UF[UF_DDD[t.slice(0, 2)]];
+    if (!local || !dados) return null;
+    const lista = dados.mercados.map((m, ordem) => ({ id: m.id, km: kmCoord(coordPraca(m.id), local), cap: ehCapital(m) ? 0 : 1, ordem }))
+        .filter(x => x.km < Infinity)
+        .sort((a, b) => a.km - b.km || a.cap - b.cap || a.ordem - b.ordem);
+    return lista.length ? lista[0].id : null;
+}
 function kmEntre(idA, idB) { return kmCoord(coordPraca(idA), coordPraca(idB)); }
 function kmCoord(a, b) {
     if (!a || !b) return Infinity;
