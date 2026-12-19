@@ -5,8 +5,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /usuarios/{tel} {
-      allow read, write: if request.auth != null
-                         && request.auth.token.email == 'tel-' + tel + '@cotasafra.app';
+      function dono() {
+        return request.auth != null && request.auth.token.email == 'tel-' + tel + '@cotasafra.app';
+      }
+      allow read, delete: if dono();
+      // no máximo 3 aparelhos por conta (campo aparelhos)
+      allow create, update: if dono()
+                            && (!('aparelhos' in request.resource.data) || request.resource.data.aparelhos.size() <= 3);
     }
     match /{document=**} {
       allow read, write: if false;

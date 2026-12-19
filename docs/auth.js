@@ -367,12 +367,68 @@ const AuthNuvem = (() => {
         }, 800);
     }
 
+    // ---------- limite de aparelhos por conta ----------
+    // Cada aparelho tem um código aleatório guardado nele (K_ID). A conta guarda os aparelhos em
+    // usuarios/{celular}.aparelhos = { código: { nome, criado, ultimo } }, no máximo MAX_APARELHOS
+    // (a regra do Firestore também barra o 4º). K_REG lembra que este aparelho já foi registrado:
+    // se ele some da lista, foi removido por outro aparelho e é desconectado.
+    const MAX_APARELHOS = 3, K_ID = 'cc-aparelho', K_REG = 'cc-aparelho-reg';
+    let pendente = null;   // login parado no limite: { user, novo, ap }
+    function idAparelho() {
+        let id = lerLS(K_ID, null);
+        if (!id) { id = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(x => x.toString(16).padStart(2, '0')).join(''); gravarLS(K_ID, id); }
+        return id;
+    }
+    function nomeAparelho() {
+        const ua = navigator.userAgent || '';
+        const modelo = ((ua.match(/Android[^;]*;\s*([^;)]+?)(?:\sBuild|\))/) || [])[1] || '').trim();
+        const so = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (modelo.length > 2 ? modelo : 'Celular Android')
+                 : /Windows/.test(ua) ? 'Computador Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Computador Linux' : 'Aparelho';
+        const nav = /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+        return [so.trim(), nav].filter(Boolean).join(' · ').slice(0, 60);
+    }
+    const quando = (t) => {
+        const d = t && (t.toDate ? t.toDate() : new Date(t));
+        return d && !isNaN(d) ? d.toLocaleDateString('pt-BR') : '—';
+    };
+    // confere/registra este aparelho na conta; lança { code: 'aparelho/limite' | 'aparelho/removido' }
+    async function conferirAparelho(ref, tel, d, explicito) {
+        const ap = d.aparelhos || {}, meu = idAparelho(), ts = firebase.firestore.FieldValue.serverTimestamp();
+        if (ap[meu]) {
+            gravarLS(K_REG, tel);
+            const ult = ap[meu].ultimo && ap[meu].ultimo.toMillis ? ap[meu].ultimo.toMillis() : 0;
+            if (Date.now() - ult > 12 * 3600e3) ref.set({ aparelhos: { [meu]: { ultimo: ts } } }, { merge: true }).catch(() => {});
+            return;
+        }
+        if (!explicito && lerLS(K_REG, null) === tel) throw { code: 'aparelho/removido' };
+        if (Object.keys(ap).length >= MAX_APARELHOS) throw { code: 'aparelho/limite', ap };
+        await ref.set({ aparelhos: { [meu]: { nome: nomeAparelho(), criado: ts, ultimo: ts } } }, { merge: true });
+        gravarLS(K_REG, tel);
+    }
+    function telaLimite(ap, msg) {
+        const lista = Object.entries(ap).sort((a, b) => (b[1].ultimo && b[1].ultimo.toMillis ? b[1].ultimo.toMillis() : 0) - (a[1].ultimo && a[1].ultimo.toMillis ? a[1].ultimo.toMillis() : 0));
+        return topo('Limite de aparelhos', `Sua conta pode ser usada em até ${MAX_APARELHOS} aparelhos. Para entrar neste, remova um dos que já estão conectados.`) +
+            (msg ? `<div role="alert" class="bg-rose-500/15 text-rose-300 rounded-xl px-3 py-2.5 text-base mb-4">${esc(msg)}</div>` : '') +
+            `<div class="space-y-2 mb-4">${lista.map(([id, a]) => `<div class="flex items-center gap-3 bg-mata-950 border border-mata-700 rounded-xl px-4 py-3">
+                <i class="fa-solid ${/Computador|Mac/.test(a.nome || '') ? 'fa-laptop' : 'fa-mobile-screen'} text-slate-400 text-xl"></i>
+                <span class="flex-1 min-w-0"><span class="block text-white font-semibold truncate">${esc(a.nome || 'Aparelho')}</span><span class="block text-sm text-slate-400">Último uso: ${quando(a.ultimo)}</span></span>
+                <button class="text-rose-300 border border-rose-400/40 rounded-lg px-3 py-2 text-sm font-semibold${ocupado ? ' opacity-60' : ''}" onclick="Auth.removerAparelho('${esc(id)}')"${ocupado ? ' disabled' : ''}>Remover</button>
+            </div>`).join('')}</div>
+            <button class="${LNK}" onclick="Auth.cancelarLimite()">Cancelar</button></div>`;
+    }
+    const telaRemovido = () => topo('Aparelho desconectado', 'Este aparelho foi removido da sua conta em outro aparelho. Entre de novo para usar sua conta aqui.') +
+        `<button class="${BTN}" onclick="Auth.abrir('in')">Entrar</button><button class="${LNK}" onclick="fecharFolha()">Agora não</button></div>`;
+
     // lê o cadastro; num cadastro novo (ou refeito depois de "esqueci a senha"), grava nome e telefone
-    // sem apagar favoritos antigos
-    async function aoEntrar(user, novo) {
+    // sem apagar favoritos antigos. explicito = login digitado agora (não é a sessão guardada)
+    async function aoEntrar(user, novo, explicito) {
         const tel = telDe(user.email), ref = docUsuario(tel);
-        let d = {};
-        try { const snap = await ref.get(); d = snap.exists ? snap.data() : {}; } catch (e) { console.warn(e); }
+        let d = {}, lido = false;
+        try { const snap = await ref.get(); d = snap.exists ? snap.data() : {}; lido = true; } catch (e) { console.warn(e); }
+        if (lido) {
+            try { await conferirAparelho(ref, tel, d, explicito || !!novo); }
+            catch (e) { if (e && e.code === 'aparelho/limite') pendente = { user, novo }; throw e; }
+        }
         if (novo) {
             const extra = { nome: novo.nome, tipo: novo.tipo, tel, uid: user.uid, entrou: firebase.firestore.FieldValue.serverTimestamp() };
             if (novo.tipoOutro) extra.tipoOutro = novo.tipoOutro;
@@ -411,15 +467,65 @@ const AuthNuvem = (() => {
                 if (novo) {
                     const { user } = await auth.createUserWithEmailAndPassword(emailDe(tel), pw);
                     await user.updateProfile({ displayName: f.nome }).catch(() => {});
-                    await aoEntrar(user, { nome: f.nome, ...dadosTipoCliente(f), prefs: aoCriarUsuario(tel) });
+                    await aoEntrar(user, { nome: f.nome, ...dadosTipoCliente(f), prefs: aoCriarUsuario(tel) }, true);
                 } else {
                     const { user } = await auth.signInWithEmailAndPassword(emailDe(tel), pw);
-                    await aoEntrar(user);
+                    await aoEntrar(user, null, true);
                 }
                 ocupado = false; f = { nome: '', tel: '', tipo: '', tipoOutro: '' };
                 fecharFolha();
                 aoMudarUsuario();
-            } catch (e) { falha(traduzir(e)); }
+            } catch (e) {
+                if (e && e.code === 'aparelho/limite') { ocupado = false; return abrirFolha(telaLimite(e.ap)); }
+                falha(traduzir(e));
+            }
+        },
+
+        // tela de limite: remove um aparelho da conta e termina de entrar neste
+        async removerAparelho(id) {
+            if (!pendente || ocupado) return;
+            const { user, novo } = pendente, tel = telDe(user.email);
+            ocupado = true;
+            try {
+                await pronto();
+                await docUsuario(tel).update({ ['aparelhos.' + id]: firebase.firestore.FieldValue.delete() });
+                await aoEntrar(user, novo, true);
+                pendente = null; ocupado = false; f = { nome: '', tel: '', tipo: '', tipoOutro: '' };
+                fecharFolha();
+                aoMudarUsuario();
+            } catch (e) {
+                ocupado = false;
+                if (e && e.code === 'aparelho/limite') return abrirFolha(telaLimite(e.ap));
+                let ap = {};
+                try { ap = ((await docUsuario(tel).get()).data() || {}).aparelhos || {}; } catch (x) { /* sem rede */ }
+                abrirFolha(telaLimite(ap, traduzir(e)));
+            }
+        },
+        async cancelarLimite() {
+            pendente = null; ocupado = false;
+            fecharFolha();
+            try { const { auth } = await pronto(); await auth.signOut(); } catch { /* já saiu */ }
+        },
+
+        // configurações: aparelhos conectados, com remover (menos este)
+        async aparelhos() {
+            if (!usuario) return;
+            abrirFolha(topo('Aparelhos conectados', 'Carregando…') + '</div>');
+            let ap = {};
+            try { await pronto(); ap = ((await docUsuario(usuario.tel).get()).data() || {}).aparelhos || {}; } catch (e) { /* sem rede */ }
+            const meu = idAparelho();
+            abrirFolha(topo('Aparelhos conectados', `Sua conta pode ser usada em até ${MAX_APARELHOS} aparelhos (${Object.keys(ap).length} em uso).`) +
+                `<div class="space-y-2 mb-4">${Object.entries(ap).map(([id, a]) => `<div class="flex items-center gap-3 bg-mata-950 border border-mata-700 rounded-xl px-4 py-3">
+                    <i class="fa-solid ${/Computador|Mac/.test(a.nome || '') ? 'fa-laptop' : 'fa-mobile-screen'} text-slate-400 text-xl"></i>
+                    <span class="flex-1 min-w-0"><span class="block text-white font-semibold truncate">${esc(a.nome || 'Aparelho')}${id === meu ? ' <span class="text-ouro text-sm">(este)</span>' : ''}</span><span class="block text-sm text-slate-400">Último uso: ${quando(a.ultimo)}</span></span>
+                    ${id === meu ? '' : `<button class="text-rose-300 border border-rose-400/40 rounded-lg px-3 py-2 text-sm font-semibold" onclick="Auth.tirarAparelho('${esc(id)}')">Remover</button>`}
+                </div>`).join('') || '<p class="text-slate-400">Nenhum aparelho registrado ainda.</p>'}</div>
+                <button class="${LNK}" onclick="abrirConfiguracoes()">← Voltar</button></div>`);
+        },
+        async tirarAparelho(id) {
+            if (!usuario) return;
+            try { await pronto(); await docUsuario(usuario.tel).update({ ['aparelhos.' + id]: firebase.firestore.FieldValue.delete() }); } catch (e) { console.warn(e); }
+            this.aparelhos();
         },
 
         achar() { this.modo('rec'); },
@@ -468,7 +574,15 @@ const AuthNuvem = (() => {
                     parar();
                     const antes = usuario && usuario.uid;
                     if (user) {
-                        await aoEntrar(user);
+                        try { await aoEntrar(user); }
+                        catch (e) {
+                            pendente = null;
+                            usuario = null; prefs = {}; guardarSessao(); gravarLS(K_REG, null); aoMudarUsuario();
+                            auth.signOut().catch(() => {});
+                            if (e && e.code === 'aparelho/removido') abrirFolha(telaRemovido());
+                            else if (e && e.code === 'aparelho/limite') abrirFolha(topo('Limite de aparelhos', `Sua conta já está em ${MAX_APARELHOS} aparelhos. Entre de novo para escolher qual remover.`) + `<button class="${BTN}" onclick="Auth.abrir('in')">Entrar</button></div>`);
+                            return;
+                        }
                         if (antes === user.uid) { carregarPrefs(); sincronizarUI(); if (!det) renderizarGrid(); }
                         else aoMudarUsuario();
                     } else if (antes) {

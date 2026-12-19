@@ -769,6 +769,10 @@ function abrirConfiguracoes() {
                        <button class="w-full text-slate-300 underline py-3 text-sm" onclick="Auth.abrir('new')">Criar um acesso novo</button>`}
             </div>
 
+            ${u && Auth.aparelhos ? `<button class="w-full bg-mata-900 border border-mata-800 hover:bg-mata-800 rounded-2xl p-4 text-left flex items-center gap-3" onclick="Auth.aparelhos()">
+                <i class="fa-solid fa-mobile-screen text-ouro text-xl"></i>
+                <span><span class="block font-semibold text-white">Aparelhos conectados</span><span class="block text-sm text-slate-400">Sua conta vale em até 3 aparelhos. Veja e remova.</span></span>
+            </button>` : ''}
             <button class="w-full bg-mata-900 border border-mata-800 hover:bg-mata-800 rounded-2xl p-4 text-left flex items-center gap-3" onclick="abrirTour()">
                 <i class="fa-solid fa-hand-pointer text-ouro text-xl"></i>
                 <span><span class="block font-semibold text-white">Ver o tour do app</span><span class="block text-sm text-slate-400">Passo a passo de como consultar os preços.</span></span>
