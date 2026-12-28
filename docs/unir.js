@@ -1,0 +1,220 @@
+/* PREÇO À VI$TA — união de produtos repetidos (roda no app, logo depois de carregar o dados.json)
+ *
+ * O dados.json tem um item por produto|detalhe|embalagem: o mesmo abacate em "KG", "CX 20 KG" e "SC 25 KG"
+ * virava 3 cards iguais. Aqui os itens do mesmo produto + variedade + unidade de preço (kg, un, dz) viram um só:
+ *  - grafias parecidas são padronizadas (Ponca/Ponkam/Pocã -> Ponkan; Murcot/Morgote/Murkote -> Murcott);
+ *  - tamanho, calibre e classificação (Grande, Boca 08 a 11, Extra, T 48 56...) saem do nome e viram a ordem
+ *    de preço em cada praça: o mais caro é o 1ª (melhor), o segundo mais caro é o 2ª, e assim por diante;
+ *  - NÃO se juntam: importado com nacional, nem caixa de papelão com as outras;
+ *  - industrializados, carnes, flores e "Outros" só se juntam com o nome inteiro igual (500 ml não é 900 ml).
+ *
+ * A grafia original nunca se perde: o banco e o dados.json não mudam, e cada item unido traz
+ *   it.m[praça].o     detalhe como está no boletim (da série que dá o preço atual)
+ *   it.m[praça].orig  chaves originais (produto|detalhe|embalagem) de todas as séries unidas ali
+ *   dados.troca       chave original -> chave nova (favoritos e links salvos)
+ */
+const Unir = (() => {
+    const GRUPOS_TAMANHO = new Set(['folhosas', 'legumes', 'raizes', 'temperos', 'frutas', 'pescados']);
+    const PRODUTOS_TAMANHO = new Set(['Ovos', 'Ovos de Codorna']);
+    const DIAS_ATIVA = 30;      // série parada há mais tempo que isso não disputa a ordem de preço
+    const IGUAL = 0.02;         // preços a até 2% um do outro: mesma classificação
+    const RAZAO_ANTIGA = 1.67;  // série parada só completa o histórico de outra com preço parecido
+
+    // palavras de tamanho/classificação/embalagem que não identificam a variedade
+    const TAMANHO = new Set(('EXTRA EXT ESPECIAL ESP PRIMEIRA PRIM SEGUNDA SEG TERCEIRA GRANDE GRANDES GRAND GRD GRAUDA GRAUDO GRAUDAS GRAUDOS ' +
+        'MEDIA MEDIO MEDIAS MEDIOS MED MIUDA MIUDO MIUDAS MIUDOS PEQUENA PEQUENO PEQUENAS PEQUENOS PEQ GIGANTE ' +
+        'BOCA BOCAS TIPO TIPOS T CAT CATEGORIA CALIBRE CLASSE N NR NO FRUTO FRUTOS FRUTA FRUTAS CABECA CABECAS ' +
+        'KG KGS QUILO GR DZ DUZIA DUZIAS UN UND UNID UNIDADE UNIDADES CX CXS CAIXA SC SACO ENG PCT BDJ BANDEJA ' +
+        'A AA AAA B C E G GG M P PP X ATE ACIMA ENTRE MAIOR MENOR COMUM').split(' '));
+    const ehTamanho = (w) => TAMANHO.has(w) || /^\d+[AO]?$/.test(w) || /^[A-Z]\d+$/.test(w);
+    const LIGACAO = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'COM', 'SEM']);
+
+    // grafias da mesma palavra -> [forma única, como aparece na tela]
+    const GRAFIAS = [
+        [/^PO[NM]?(C|K|QU)(A|AN|AM)$/, 'PONKAN', 'Ponkan'],
+        [/^M[UO]R[CKG]OTT?[EI]?$/, 'MURCOTT', 'Murcott'],
+        [/^DE[CK]OPO[NM]$/, 'DEKOPON', 'Dekopon'],
+        [/^MEX[EI]RICAS?$/, 'MEXERICA', 'Mexerica'],
+        [/^F[UO]RTUNA$/, 'FORTUNA', 'Fortuna'],
+        [/^FU[GJ]I$/, 'FUJI', 'Fuji'],
+        [/^THOMPSO[MN]$/, 'THOMPSON', 'Thompson'],
+        [/^TOMM?[YI]$/, 'TOMMY', 'Tommy'],
+        [/^(IMP|IMPORT|IMPORTAD[OA]S?)$/, 'IMPORTADO', null],
+        [/^(NAC|NACIONAL|NACIONAIS)$/, 'NACIONAL', 'Nacional'],
+        [/^PAP(ELAO)?$/, 'PAPELAO', 'Caixa Papelão']
+    ];
+    // produto que chegou com outro nome -> produto padrão (true: o nome antigo continua valendo como variedade)
+    const PRODUTOS = [
+        [/^(MEX[EI]RICA|BERGAMOTA)$/, 'Tangerina', 'frutas', false],
+        [/^(PO[NM]?(C|K|QU)(A|AN|AM)|M[UO]R[CKG]OTT?[EI]?|DE[CK]OPO[NM])$/, 'Tangerina', 'frutas', true],
+        [/^BERINGELA$/, 'Berinjela', 'legumes', false]
+    ];
+
+    const limpa = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    // 'Cx.pap.10kg' -> CX, PAP, 10, KG (w), guardando a forma original de cada pedaço (o) para mostrar na tela
+    function pedacos(t) {
+        const s = String(t || '').normalize('NFC').replace(/\bLV\b/g, 'Longa Vida')
+            .replace(/[^\p{L}\p{N}'’]+/gu, ' ').replace(/(\d)(?=\p{L}{2})/gu, '$1 ').trim();
+        return s ? s.split(' ').map(o => ({ o, w: limpa(o) })) : [];
+    }
+    function radical(w) {
+        for (const [re, unica] of GRAFIAS) if (re.test(w)) return unica;
+        return w.length >= 4 ? w.replace(/[OA]S?$/, '') : w;     // Branca/Branco, Japonesa/Japones
+    }
+    const tituloGrafia = new Map(GRAFIAS.filter(g => g[2]).map(g => [g[1], g[2]]));
+
+    function produtoPadrao(it) {
+        const ws = pedacos(it.p);
+        const r = ws.length && PRODUTOS.find(([re]) => re.test(ws[0].w));
+        if (!r) return { p: it.p, g: it.g, d: it.d };
+        return { p: r[1], g: r[2], d: [...ws.slice(r[3] ? 0 : 1).map(x => x.o), it.d].filter(Boolean).join(' ') };
+    }
+
+    // detalhe -> palavras que identificam a variedade
+    function variedade(p, g, d) {
+        let ws = pedacos(d);
+        const porTamanho = GRUPOS_TAMANHO.has(g) || PRODUTOS_TAMANHO.has(p);
+        if (porTamanho) ws = ws.filter(x => !ehTamanho(x.w));
+        if (p === 'Tangerina') ws = ws.filter(x => radical(x.w) !== 'MEXERICA');
+        while (ws.length && LIGACAO.has(ws[ws.length - 1].w)) ws.pop();
+        while (ws.length && /^D[EAO]S?$/.test(ws[0].w)) ws.shift();
+        return { ws: ws.map(x => ({ o: x.o, r: radical(x.w) })), porTamanho };
+    }
+
+    // grafias com 1 letra de diferença no mesmo produto (Benitaka/Benitaca): fica a mais usada
+    function aproximar(lista) {
+        const usos = new Map();
+        lista.forEach(v => v.ws.forEach(x => usos.set(x.r, (usos.get(x.r) || 0) + 1)));
+        const ordem = [...usos.keys()].filter(r => r.length >= 6).sort((a, b) => usos.get(b) - usos.get(a) || (a < b ? -1 : 1));
+        const vira = new Map();
+        ordem.forEach((r, i) => {
+            const alvo = ordem.slice(0, i).find(a => !vira.has(a) && a[0] === r[0] && Math.abs(a.length - r.length) < 2 && distancia(a, r) === 1);
+            if (alvo) vira.set(r, alvo);
+        });
+        lista.forEach(v => v.ws.forEach(x => { x.r = vira.get(x.r) || x.r; }));
+    }
+
+    const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    const ultimo = (h) => { let i = h.length - 1; while (i >= 0 && h[i] == null) i--; return i; };
+    const dias = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+    function valorPerto(h, i) {       // preço da série na data mais próxima
+        for (let k = 0; k < h.length; k++) {
+            if (h[i - k] != null) return h[i - k];
+            if (h[i + k] != null) return h[i + k];
+        }
+        return null;
+    }
+    const razao = (a, b) => (a > 0 && b > 0 ? Math.max(a / b, b / a) : Infinity);
+
+    // séries de uma praça -> classificações, da mais cara para a mais barata
+    function classificar(series, m) {
+        const fim = Math.max(...series.map(s => s.i));
+        const porPreco = (a, b) => b.preco - a.preco || b.i - a.i || cmp(a.it.k, b.it.k);
+        const ativas = series.filter(s => dias(m.datas[fim], m.datas[s.i]) <= DIAS_ATIVA).sort(porPreco);
+        const paradas = series.filter(s => !ativas.includes(s)).sort((a, b) => b.i - a.i || porPreco(a, b));
+        const classes = [];
+        for (const s of ativas) {
+            const c = classes[classes.length - 1];
+            if (c && razao(c[0].preco, s.preco) <= 1 + IGUAL) c.push(s); else classes.push([s]);
+        }
+        const n = classes.length, soltas = [];
+        for (const s of paradas) {
+            let melhor = null, dist = Infinity;
+            for (let k = 0; k < n; k++) {
+                const r = razao(valorPerto(classes[k][0].reg.h, s.i), s.preco);
+                if (r < dist) { dist = r; melhor = classes[k]; }
+            }
+            if (dist <= RAZAO_ANTIGA) melhor.push(s); else soltas.push(s);
+        }
+        return classes.concat(soltas.sort(porPreco).map(s => [s]));
+    }
+
+    // a 1ª série da classe manda; as outras só preenchem os dias em que ela não teve cotação
+    function juntarSeries(classe, m) {
+        const h = classe[0].reg.h.slice(), de = h.map(v => (v == null ? null : classe[0]));
+        for (const s of classe.slice(1)) s.reg.h.forEach((v, i) => { if (h[i] == null && v != null) { h[i] = v; de[i] = s; } });
+        const i = ultimo(h), dona = de[i];     // quem deu a última cotação
+        const reg = { ...dona.reg, h, o: dona.it.d, orig: classe.map(s => s.it.k) };
+        if (m.datas[i] === m.data) delete reg.dt; else reg.dt = m.datas[i];
+        return reg;
+    }
+
+    function aplicar(dados) {
+        const porProduto = new Map();
+        for (const it of dados.itens) {
+            const { p, g, d } = produtoPadrao(it), v = { it, p, g, ...variedade(p, g, d) };
+            if (!porProduto.has(p)) porProduto.set(p, []);
+            porProduto.get(p).push(v);
+        }
+        const itens = [], votos = new Map();
+        let posicao = 0;
+        for (const [p, lista] of porProduto) {
+            aproximar(lista);
+            const pos = posicao++;
+            // como cada palavra aparece na tela: a grafia mais usada no produto
+            const formas = new Map();
+            lista.forEach(v => v.ws.forEach(x => {
+                if (x.r === 'IMPORTADO' && x.o.length < 9) return;    // 'Imp' não vira nome de tela
+                if (!formas.has(x.r)) formas.set(x.r, new Map());
+                const f = formas.get(x.r);
+                f.set(x.o, (f.get(x.o) || 0) + 1);
+            }));
+            const tela = (r) => tituloGrafia.get(r)
+                || (formas.has(r) ? [...formas.get(r)].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))[0][0] : 'Importado');
+
+            const grupos = new Map();
+            for (const v of lista) {
+                const un = v.it.u !== 'un' ? v.it.u : !v.porTamanho ? 'un ' + v.it.e : v.it.e === 'molho' ? 'molho' : 'un';
+                const chave = `${p}|${[...new Set(v.ws.map(x => x.r))].sort().join(' ')}|${un}`;
+                if (!grupos.has(chave)) grupos.set(chave, []);
+                grupos.get(chave).push(v);
+            }
+            for (const [chave, vs] of grupos) {
+                const nome = [...new Set(vs[0].ws.map(x => x.r))].map(tela).join(' ');
+                const classes = [];      // classes[n] = { praça: cotação }
+                for (const m of dados.mercados) {
+                    const series = vs.filter(v => v.it.m[m.id]).map(v => {
+                        const reg = v.it.m[m.id];
+                        return { it: v.it, reg, i: ultimo(reg.h), preco: reg.com };
+                    }).filter(s => s.i >= 0);
+                    if (!series.length) continue;
+                    classificar(series, m).forEach((classe, n) => {
+                        (classes[n] = classes[n] || {})[m.id] = juntarSeries(classe, m);
+                        for (const s of classe) {
+                            if (!votos.has(s.it.k)) votos.set(s.it.k, new Map());
+                            const vt = votos.get(s.it.k), nova = `${chave}|${n + 1}`;
+                            vt.set(nova, (vt.get(nova) || 0) + 1);
+                        }
+                    });
+                }
+                const es = new Set(vs.map(v => v.it.e)), u = vs[0].it.u;
+                const e = es.size === 1 ? vs[0].it.e : { kg: 'kg', dz: 'dúzia', un: 'unidade' }[u];
+                classes.forEach((m, n) => itens.push({
+                    ordem: [pos, nome, u, e, n],
+                    it: { k: `${chave}|${n + 1}`, p, d: [nome, classes.length > 1 ? `${n + 1}ª` : ''].filter(Boolean).join(' '), g: vs[0].g, u, e, m }
+                }));
+            }
+        }
+        itens.sort((a, b) => { for (let j = 0; j < 5; j++) { const c = cmp(a.ordem[j], b.ordem[j]); if (c) return c; } return 0; });
+        const troca = {};     // a mesma chave antiga pode cair em classes diferentes por praça: vale a mais comum
+        for (const [k, vt] of votos) troca[k] = [...vt].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))[0][0];
+        return { ...dados, itens: itens.map(x => x.it), troca };
+    }
+
+    // chave guardada (original, ou de uma classificação que deixou de existir) -> chave atual, ou null
+    function chaveAtual(dados, k, existe) {
+        if (existe(k)) return k;
+        const t = dados.troca && dados.troca[k];
+        if (t && existe(t)) return t;
+        const m = /^(.*\|)(\d+)$/.exec(k);
+        if (m) for (let n = +m[2] - 1; n > 0; n--) if (existe(m[1] + n)) return m[1] + n;
+        return null;
+    }
+
+    // grafias originais do item, para a busca achar também "poncã", "murcote", "boca 08"...
+    const textoOriginal = (it) => [...new Set(Object.values(it.m).flatMap(r => r.orig || []))]
+        .map(k => k.split('|').slice(0, 2).join(' ')).join(' ');
+
+    return { aplicar, chaveAtual, textoOriginal };
+})();
+if (typeof module !== 'undefined') module.exports = Unir;
