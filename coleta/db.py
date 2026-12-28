@@ -146,13 +146,20 @@ def registrar_ceasas(conn, coletores):
     conn.commit()
 
 
+# boletim antigo que já deu erro tantas vezes é dado como perdido (ex.: arquivo corrompido no site):
+# sem isso, 3 erros seguidos travam a carga do histórico daquela praça para sempre
+MAX_TENTATIVAS = 8
+DIAS_DESISTIR = 30   # só desiste de boletins com mais de 30 dias
+
+
 def datas_resolvidas(conn, ceasa):
-    """Datas que não precisam ser baixadas de novo: 'ok' e 'sem_dados' antigos.
-    'erro' e 'sem_dados' recentes são tentados outra vez."""
+    """Datas que não precisam ser baixadas de novo: 'ok', 'sem_dados' antigos e 'erro' antigos que
+    já falharam MAX_TENTATIVAS vezes (mais de DIAS_DESISTIR dias). 'erro' e 'sem_dados' recentes são tentados outra vez."""
     corte = dt.date.today() - dt.timedelta(days=DIAS_RETENTAR)
     linhas = conn.consultar(
-        "SELECT data FROM boletim WHERE ceasa_id = %s AND (status = 'ok' OR (status = 'sem_dados' AND data < %s))",
-        (ceasa, conn.d(corte)))
+        "SELECT data FROM boletim WHERE ceasa_id = %s AND (status = 'ok' OR (status = 'sem_dados' AND data < %s)"
+        " OR (status = 'erro' AND data < %s AND COALESCE(tentativas, 0) >= %s))",
+        (ceasa, conn.d(corte), conn.d(dt.date.today() - dt.timedelta(days=DIAS_DESISTIR)), MAX_TENTATIVAS))
     return {_data(r[0]) for r in linhas}
 
 
