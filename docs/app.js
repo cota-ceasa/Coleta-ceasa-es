@@ -620,6 +620,7 @@ function renderDetalhe() {
 
         <div>
             <div class="flex items-baseline gap-2"><span class="text-5xl font-bold text-verde-claro leading-none">${R$(m.com)}</span><span class="text-slate-400">${UNIDADE[it.u].replace('R$', '')}</span></div>
+            ${it.u === 'kg' && m.com >= 20 ? `<p class="text-sm text-slate-400 mt-1">${R$(m.com / 10)} por 100 g</p>` : ''}
             <div class="mt-2 flex items-center gap-2 flex-wrap">${chipVar(c)}${a ? `<span class="text-sm text-slate-400">cotação anterior ${R$(a)}</span>` : ''}</div>
             ${fr.velho ? `<div class="mt-3 bg-ouro/10 text-ouro border border-ouro/30 rounded-xl px-3 py-2.5 text-sm"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i><b>Dado antigo:</b> a última cotação deste item é de ${dataBR(fr.dt, true)}. Pode não refletir o preço de hoje.</div>` : ''}
             ${c != null && Math.abs(c) > 50 ? '<div class="mt-3 bg-ouro/10 text-ouro border border-ouro/30 rounded-xl px-3 py-2.5 text-sm"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Variação muito acima do normal. Confira este preço antes de decidir.</div>' : ''}

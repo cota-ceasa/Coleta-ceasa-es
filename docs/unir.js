@@ -6,6 +6,8 @@
  *  - tamanho, calibre e classificação (Grande, Boca 08 a 11, Extra, T 48 56...) saem do nome e viram a ordem
  *    de preço em cada praça: o mais caro é o 1ª (melhor), o segundo mais caro é o 2ª, e assim por diante;
  *  - origem não separa: importado de qualquer país é "Importado"; "Nacional" e "Sp" são o produto comum;
+ *  - bandeja/pote com peso no nome ("Cereja 180g") vale pelo preço por kg; bandeja só se junta ao produto a granel
+ *    nas frutas e no tomate: brócolis ou abobrinha em bandeja já vêm limpos e cortados, são outro produto;
  *  - NÃO se juntam: importado com nacional, nem caixa de papelão com as outras;
  *  - industrializados, carnes, flores e "Outros" só se juntam com o nome inteiro igual (500 ml não é 900 ml).
  *
@@ -25,9 +27,11 @@ const Unir = (() => {
     const TAMANHO = new Set(('EXTRA EXT ESPECIAL ESP PRIMEIRA PRIM SEGUNDA SEG TERCEIRA GRANDE GRANDES GRAND GRD GRAUDA GRAUDO GRAUDAS GRAUDOS ' +
         'MEDIA MEDIO MEDIAS MEDIOS MED MIUDA MIUDO MIUDAS MIUDOS PEQUENA PEQUENO PEQUENAS PEQUENOS PEQ GIGANTE ' +
         'BOCA BOCAS TIPO TIPOS T CAT CATEGORIA CALIBRE CLASSE N NR NO FRUTO FRUTOS FRUTA FRUTAS CABECA CABECAS ' +
-        'KG KGS QUILO GR DZ DUZIA DUZIAS UN UND UNID UNIDADE UNIDADES CX CXS CAIXA SC SACO ENG PCT BDJ BANDEJA ' +
+        'KG KGS QUILO GR DZ DUZIA DUZIAS UN UND UNID UNIDADE UNIDADES CX CXS CAIXA SC SCO SACO ENG PCT POTE POTES MACO MACOS ' +
         'A AA AAA B C E G GG M P PP X ATE ACIMA ENTRE MAIOR MENOR COMUM').split(' '));
-    const ehTamanho = (w) => TAMANHO.has(w) || /^\d+[AO]?$/.test(w) || /^[A-Z]\d+$/.test(w);
+    const ehTamanho = (w) => TAMANHO.has(w) || /^EXTRA+$/.test(w) || /^\d+([AO]|G|GR|GRS)?$/.test(w) || /^[A-Z]\d+$/.test(w);
+    const ehBandeja = (w) => /^(BJS?|BDJS?|BANDEJAS?)$/.test(w);
+    const bandejaJunta = (p, g) => g === 'frutas' || p === 'Tomate';
     // origem: 'Nacional' e 'Sp' = produto comum; o país só sai do nome quando ele já diz que é importado
     const ORIGEM = new Set(['NACIONAL', 'NACIONAIS', 'NAC', 'SP']);
     const PAISES = new Set(('ARGENTINA CHILE URUGUAI PARAGUAI PERU BOLIVIA EQUADOR COLOMBIA MEXICO EUA USA EGITO ESPANHA PORTUGAL ' +
@@ -46,7 +50,8 @@ const Unir = (() => {
         [/^TOMM?[YI]$/, 'TOMMY', 'Tommy'],
         [/^(IMP|IMPORT|IMPORTAD[OA]S?)$/, 'IMPORTADO', null],
         [/^(NAC|NACIONAL|NACIONAIS)$/, 'NACIONAL', 'Nacional'],
-        [/^PAP(ELAO)?$/, 'PAPELAO', 'Caixa Papelão']
+        [/^PAP(ELAO)?$/, 'PAPELAO', 'Caixa Papelão'],
+        [/^(BJS?|BDJS?|BANDEJAS?)$/, 'BANDEJA', 'Bandeja']
     ];
     // produto que chegou com outro nome -> produto padrão (true: o nome antigo continua valendo como variedade)
     const PRODUTOS = [
@@ -55,11 +60,11 @@ const Unir = (() => {
         [/^BERINGELA$/, 'Berinjela', 'legumes', false]
     ];
 
-    const limpa = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const limpa = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     // 'Cx.pap.10kg' -> CX, PAP, 10, KG (w), guardando a forma original de cada pedaço (o) para mostrar na tela
     function pedacos(t) {
-        const s = String(t || '').normalize('NFC').replace(/\bLV\b/g, 'Longa Vida')
-            .replace(/[^\p{L}\p{N}'’]+/gu, ' ').replace(/(\d)(?=\p{L}{2})/gu, '$1 ').trim();
+        const s = String(t || '').normalize('NFC').replace(/\bLV\b|\blongavida\b/gi, 'Longa Vida')
+            .replace(/[^\p{L}\p{N}'’]+/gu, ' ').replace(/(\d)(?=\p{L}{2})/gu, '$1 ').replace(/(\p{L}{2})(?=\d)/gu, '$1 ').trim();
         return s ? s.split(' ').map(o => ({ o, w: limpa(o) })) : [];
     }
     function radical(w) {
@@ -82,12 +87,25 @@ const Unir = (() => {
         const porTamanho = GRUPOS_TAMANHO.has(g) || PRODUTOS_TAMANHO.has(p);
         if (porTamanho) {
             const importado = ws.some(x => radical(x.w) === 'IMPORTADO');
-            ws = ws.filter(x => !ehTamanho(x.w) && !ORIGEM.has(x.w) && !(importado && PAISES.has(x.w)));
+            ws = ws.filter(x => !ehTamanho(x.w) && !(ehBandeja(x.w) && bandejaJunta(p, g)) && !ORIGEM.has(x.w) && !(importado && PAISES.has(x.w)));
         }
         if (p === 'Tangerina') ws = ws.filter(x => radical(x.w) !== 'MEXERICA');
         while (ws.length && LIGACAO.has(ws[ws.length - 1].w)) ws.pop();
         while (ws.length && /^D[EAO]S?$/.test(ws[0].w)) ws.shift();
         return { ws: ws.map(x => ({ o: x.o, r: radical(x.w) })), porTamanho };
+    }
+
+    // vendido por unidade, mas com o peso no nome ('Cereja Bandeja 180g'): peso em kg, para virar R$/kg
+    function pesoDaUnidade(it, v) {
+        if (it.u !== 'un' || !v.porTamanho || it.e === 'molho') return null;
+        const g = /(\d+(?:[.,]\d+)?)\s*(?:g|gr|grs)\b/i.exec(it.d);
+        if (g) return parseFloat(g[1].replace(',', '.')) / 1000 || null;
+        const e = /≈ ([\d.,]+) kg/.exec(it.e);
+        return e && pedacos(it.d).some(x => ehBandeja(x.w) || x.w === 'POTE') ? parseFloat(e[1].replace(',', '.')) || null : null;
+    }
+    function porKg(reg, peso) {
+        const f = (x) => (x == null ? x : Math.round(x / peso * 100) / 100);
+        return { ...reg, min: f(reg.min), com: f(reg.com), max: f(reg.max), h: reg.h.map(f) };
     }
 
     // grafias com 1 letra de diferença no mesmo produto (Benitaka/Benitaca): fica a mais usada
@@ -152,6 +170,9 @@ const Unir = (() => {
         const porProduto = new Map();
         for (const it of dados.itens) {
             const { p, g, d } = produtoPadrao(it), v = { it, p, g, ...variedade(p, g, d) };
+            v.peso = pesoDaUnidade(it, v);
+            v.u = v.peso ? 'kg' : it.u;
+            v.e = v.peso ? 'kg' : it.e;
             if (!porProduto.has(p)) porProduto.set(p, []);
             porProduto.get(p).push(v);
         }
@@ -173,7 +194,7 @@ const Unir = (() => {
 
             const grupos = new Map();
             for (const v of lista) {
-                const un = v.it.u !== 'un' ? v.it.u : !v.porTamanho ? 'un ' + v.it.e : v.it.e === 'molho' ? 'molho' : 'un';
+                const un = v.u !== 'un' ? v.u : !v.porTamanho ? 'un ' + v.e : v.e === 'molho' ? 'molho' : 'un';
                 const chave = `${p}|${[...new Set(v.ws.map(x => x.r))].sort().join(' ')}|${un}`;
                 if (!grupos.has(chave)) grupos.set(chave, []);
                 grupos.get(chave).push(v);
@@ -183,7 +204,7 @@ const Unir = (() => {
                 const classes = [];      // classes[n] = { praça: cotação }
                 for (const m of dados.mercados) {
                     const series = vs.filter(v => v.it.m[m.id]).map(v => {
-                        const reg = v.it.m[m.id];
+                        const reg = v.peso ? porKg(v.it.m[m.id], v.peso) : v.it.m[m.id];
                         return { it: v.it, reg, i: ultimo(reg.h), preco: reg.com };
                     }).filter(s => s.i >= 0);
                     if (!series.length) continue;
@@ -196,8 +217,8 @@ const Unir = (() => {
                         }
                     });
                 }
-                const es = new Set(vs.map(v => v.it.e)), u = vs[0].it.u;
-                const e = es.size === 1 ? vs[0].it.e : { kg: 'kg', dz: 'dúzia', un: 'unidade' }[u];
+                const es = new Set(vs.map(v => v.e)), u = vs[0].u;
+                const e = es.size === 1 ? vs[0].e : { kg: 'kg', dz: 'dúzia', un: 'unidade' }[u];
                 classes.forEach((m, n) => itens.push({
                     ordem: [pos, nome, u, e, n],
                     it: { k: `${chave}|${n + 1}`, p, d: [nome, classes.length > 1 ? `${n + 1}ª` : ''].filter(Boolean).join(' '), g: vs[0].g, u, e, m }
@@ -217,9 +238,10 @@ const Unir = (() => {
         if (t && existe(t)) return t;
         const m = /^(.*)\|(.*)\|(.*)\|(\d+)$/.exec(k);
         if (!m) return null;
-        // favorito salvo quando a origem ainda separava os produtos ('Ameixa|NACIONAL|kg|1')
-        const rs = m[2].split(' '), importado = rs.includes('IMPORTADO');
-        const semOrigem = rs.filter(r => !ORIGEM.has(r) && !(importado && RAD_PAISES.has(r))).join(' ');
+        // favorito salvo quando origem, peso ou bandeja ainda separavam os produtos ('Ameixa|NACIONAL|kg|1')
+        const rs = m[2].replace('LONGAVID', 'LONG VID').split(' ').map(r => (ehBandeja(r) ? 'BANDEJA' : r)), importado = rs.includes('IMPORTADO');
+        const semOrigem = [...new Set(rs)].filter(r => !ORIGEM.has(r) && !ehTamanho(limpa(r)) && !(importado && RAD_PAISES.has(r))
+            && !(r === 'BANDEJA' && (m[1] === 'Tomate' || !existe(`${m[1]}|${rs.join(' ')}|${m[3]}|1`)))).sort().join(' ');
         for (const r of new Set([m[2], semOrigem]))
             for (let n = +m[4]; n > 0; n--) if (existe(`${m[1]}|${r}|${m[3]}|${n}`)) return `${m[1]}|${r}|${m[3]}|${n}`;
         return null;
