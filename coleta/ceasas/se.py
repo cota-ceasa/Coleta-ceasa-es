@@ -51,6 +51,13 @@ def itens_da_pagina(html):
         m = re.search(r"(\d{1,2})\s*(?:DE\s+)?(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\s*(?:DE\s+)?(\d{4})", t)
         if m:
             out.append((dt.date(int(m.group(3)), MESES[m.group(2)], int(m.group(1))), t, unescape(href)))
+            continue
+        n = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b", t)   # data em números (ex.: 22/10/2026)
+        if n:
+            try:
+                out.append((dt.date(int(n.group(3)), int(n.group(2)), int(n.group(1))), t, unescape(href)))
+            except ValueError:
+                pass
     return out
 
 
@@ -141,9 +148,17 @@ class ColetorSE(Coletor):
     def datas(self, page):
         hoje = dt.date.today()
         ini = getattr(self, "inicio", None) or hoje - dt.timedelta(days=30)
-        itens = itens_da_pagina(self._get(page, URL) or "")
+        html = self._get(page, URL) or ""
+        itens = itens_da_pagina(html)
         if not itens:
             raise RuntimeError("nenhum boletim de atacado na página (o site mudou? rode --discover SE)")
+        # diagnóstico: o último boletim reconhecido e os PDFs da página que não foram reconhecidos
+        # (se o site mudar o nome dos arquivos, os novos aparecem aqui)
+        print(f"[SE] boletim de atacado mais recente na página: {max(i[0] for i in itens)}", flush=True)
+        outros = [_norm(re.sub(r"<[^>]+>", " ", t))[:90] for h, t in re.findall(r'<a[^>]+href="([^"]+\.pdf)"[^>]*>(.*?)</a>', html, re.S | re.I)
+                  if h not in {i[2] for i in itens}]
+        if outros:
+            print(f"[SE] {len(outros)} outros PDFs na página; primeiros: {outros[:6]}", flush=True)
         out = {}
         for ult, _t, url in itens:
             if ult < ini - dt.timedelta(days=14):   # o PDF cobre até ~2 semanas antes do último dia citado
