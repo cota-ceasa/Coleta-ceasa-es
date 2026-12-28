@@ -345,7 +345,8 @@ function renderizarGrid() {
         const em = ms.filter(id => i.m[id]);
         if (!em.length) return false;
         if (categoriaAtual !== 'todos' && i.g !== categoriaAtual) return false;
-        if (!busca && !favoritos.includes(i.k) && em.every(id => frescor(i, id).muitoVelho)) return false;   // dado velho demais
+        // dado velho demais (na busca, só some a 2ª, 3ª... que hoje não existe mais em nenhuma praça marcada)
+        if ((!busca || i.n > 1) && !favoritos.includes(i.k) && em.every(id => frescor(i, id).muitoVelho)) return false;
         return casaBusca(i, busca);
     });
 

@@ -4,7 +4,8 @@
  * virava 3 cards iguais. Aqui os itens do mesmo produto + variedade + unidade de preço (kg, un, dz) viram um só:
  *  - grafias parecidas são padronizadas (Ponca/Ponkam/Pocã -> Ponkan; Murcot/Morgote/Murkote -> Murcott);
  *  - tamanho, calibre e classificação (Grande, Boca 08 a 11, Extra, T 48 56...) saem do nome e viram a ordem
- *    de preço em cada praça: o mais caro é o 1ª (melhor), o segundo mais caro é o 2ª, e assim por diante;
+ *    de preço em cada praça, DIA A DIA: o mais caro daquele dia é o 1ª (melhor), o segundo é o 2ª, e assim por diante
+ *    (preços de datas diferentes nunca disputam entre si);
  *  - origem não separa: importado de qualquer país é "Importado"; "Nacional" e "Sp" são o produto comum;
  *  - bandeja/pote com peso no nome ("Cereja 180g") vale pelo preço por kg; bandeja só se junta ao produto a granel
  *    nas frutas e no tomate: brócolis ou abobrinha em bandeja já vêm limpos e cortados, são outro produto;
@@ -19,9 +20,6 @@
 const Unir = (() => {
     const GRUPOS_TAMANHO = new Set(['folhosas', 'legumes', 'raizes', 'temperos', 'frutas', 'pescados']);
     const PRODUTOS_TAMANHO = new Set(['Ovos', 'Ovos de Codorna']);
-    const DIAS_ATIVA = 30;      // série parada há mais tempo que isso não disputa a ordem de preço
-    const IGUAL = 0.02;         // preços a até 2% um do outro: mesma classificação
-    const RAZAO_ANTIGA = 1.67;  // série parada só completa o histórico de outra com preço parecido
 
     // palavras de tamanho/classificação/embalagem que não identificam a variedade
     const TAMANHO = new Set(('EXTRA EXT ESPECIAL ESP PRIMEIRA PRIM SEGUNDA SEG TERCEIRA GRANDE GRANDES GRAND GRD GRAUDA GRAUDO GRAUDAS GRAUDOS ' +
@@ -123,46 +121,44 @@ const Unir = (() => {
 
     const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     const ultimo = (h) => { let i = h.length - 1; while (i >= 0 && h[i] == null) i--; return i; };
-    const dias = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
-    function valorPerto(h, i) {       // preço da série na data mais próxima
-        for (let k = 0; k < h.length; k++) {
-            if (h[i - k] != null) return h[i - k];
-            if (h[i + k] != null) return h[i + k];
-        }
-        return null;
-    }
-    const razao = (a, b) => (a > 0 && b > 0 ? Math.max(a / b, b / a) : Infinity);
 
-    // séries de uma praça -> classificações, da mais cara para a mais barata
+    // séries de uma praça -> classificações: em cada dia, o maior preço vai para a 1ª, o seguinte para a 2ª...
     function classificar(series, m) {
-        const fim = Math.max(...series.map(s => s.i));
-        const porPreco = (a, b) => b.preco - a.preco || b.i - a.i || cmp(a.it.k, b.it.k);
-        const ativas = series.filter(s => dias(m.datas[fim], m.datas[s.i]) <= DIAS_ATIVA).sort(porPreco);
-        const paradas = series.filter(s => !ativas.includes(s)).sort((a, b) => b.i - a.i || porPreco(a, b));
-        const classes = [];
-        for (const s of ativas) {
-            const c = classes[classes.length - 1];
-            if (c && razao(c[0].preco, s.preco) <= 1 + IGUAL) c.push(s); else classes.push([s]);
+        if (series.length === 1) {       // caso mais comum: nada para comparar
+            const s = series[0];
+            s.n = 0;
+            return [{ h: s.reg.h.slice(), series: new Set(series), i: s.i, dona: s }];
         }
-        const n = classes.length, soltas = [];
-        for (const s of paradas) {
-            let melhor = null, dist = Infinity;
-            for (let k = 0; k < n; k++) {
-                const r = razao(valorPerto(classes[k][0].reg.h, s.i), s.preco);
-                if (r < dist) { dist = r; melhor = classes[k]; }
+        const classes = [], hs = series.map(s => s.reg.h), dia = [];
+        const ordem = series.map((_, x) => x).sort((a, b) => cmp(series[a].it.k, series[b].it.k));   // empate: sempre a mesma ordem
+        for (let i = 0; i < m.datas.length; i++) {
+            dia.length = 0;
+            for (const x of ordem) {     // inserção ordenada: poucas séries por dia
+                const v = hs[x][i];
+                if (v == null) continue;
+                let p = dia.length;
+                while (p > 0 && hs[dia[p - 1]][i] < v) { dia[p] = dia[p - 1]; p--; }
+                dia[p] = x;
             }
-            if (dist <= RAZAO_ANTIGA) melhor.push(s); else soltas.push(s);
+            for (let n = 0; n < dia.length; n++) {
+                const s = series[dia[n]];
+                const c = classes[n] = classes[n] || { h: new Array(m.datas.length).fill(null), series: new Set() };
+                c.h[i] = hs[dia[n]][i];
+                if (c.dona !== s) c.series.add(s);
+                c.i = i;                 // última data da classe e quem deu esse preço
+                c.dona = s;
+                if (i === s.i) s.n = n;
+            }
         }
-        return classes.concat(soltas.sort(porPreco).map(s => [s]));
+        return classes;
     }
 
-    // a 1ª série da classe manda; as outras só preenchem os dias em que ela não teve cotação
-    function juntarSeries(classe, m) {
-        const h = classe[0].reg.h.slice(), de = h.map(v => (v == null ? null : classe[0]));
-        for (const s of classe.slice(1)) s.reg.h.forEach((v, i) => { if (h[i] == null && v != null) { h[i] = v; de[i] = s; } });
-        const i = ultimo(h), dona = de[i];     // quem deu a última cotação
-        const reg = { ...dona.reg, h, o: dona.it.d, orig: classe.map(s => s.it.k) };
-        if (m.datas[i] === m.data) delete reg.dt; else reg.dt = m.datas[i];
+    function cotacaoDaClasse(c, m) {
+        const com = c.h[c.i], s = c.dona;
+        // mín/máx/situação só existem para a última cotação da série
+        const reg = s.i === c.i ? { ...s.reg } : { min: com, max: com, s: null };
+        Object.assign(reg, { com, h: c.h, o: s.it.d, orig: [...c.series].map(x => x.it.k) });
+        if (m.datas[c.i] === m.data) delete reg.dt; else reg.dt = m.datas[c.i];
         return reg;
     }
 
@@ -205,23 +201,21 @@ const Unir = (() => {
                 for (const m of dados.mercados) {
                     const series = vs.filter(v => v.it.m[m.id]).map(v => {
                         const reg = v.peso ? porKg(v.it.m[m.id], v.peso) : v.it.m[m.id];
-                        return { it: v.it, reg, i: ultimo(reg.h), preco: reg.com };
+                        return { it: v.it, reg, i: ultimo(reg.h) };
                     }).filter(s => s.i >= 0);
                     if (!series.length) continue;
-                    classificar(series, m).forEach((classe, n) => {
-                        (classes[n] = classes[n] || {})[m.id] = juntarSeries(classe, m);
-                        for (const s of classe) {
-                            if (!votos.has(s.it.k)) votos.set(s.it.k, new Map());
-                            const vt = votos.get(s.it.k), nova = `${chave}|${n + 1}`;
-                            vt.set(nova, (vt.get(nova) || 0) + 1);
-                        }
-                    });
+                    classificar(series, m).forEach((c, n) => { (classes[n] = classes[n] || {})[m.id] = cotacaoDaClasse(c, m); });
+                    for (const s of series) {      // favorito antigo: a classe em que a série está hoje
+                        if (!votos.has(s.it.k)) votos.set(s.it.k, new Map());
+                        const vt = votos.get(s.it.k), nova = `${chave}|${s.n + 1}`;
+                        vt.set(nova, (vt.get(nova) || 0) + 1);
+                    }
                 }
                 const es = new Set(vs.map(v => v.e)), u = vs[0].u;
                 const e = es.size === 1 ? vs[0].e : { kg: 'kg', dz: 'dúzia', un: 'unidade' }[u];
                 classes.forEach((m, n) => itens.push({
                     ordem: [pos, nome, u, e, n],
-                    it: { k: `${chave}|${n + 1}`, p, d: [nome, classes.length > 1 ? `${n + 1}ª` : ''].filter(Boolean).join(' '), g: vs[0].g, u, e, m }
+                    it: { k: `${chave}|${n + 1}`, p, d: [nome, classes.length > 1 ? `${n + 1}ª` : ''].filter(Boolean).join(' '), g: vs[0].g, u, e, n: n + 1, m }
                 }));
             }
         }
