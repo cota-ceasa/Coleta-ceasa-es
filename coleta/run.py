@@ -86,8 +86,9 @@ def coletar(c, page, conn, inicio, fim, maximo, prazo=None, rebaixar=False):
         except Exception as e:  # noqa: BLE001
             seguidos += 1
             cont["erro"] += 1
-            db.gravar_boletim(conn, c.id, d, "erro", erro=str(e)[:500])
-            log(f"[{c.id}] ({n}/{len(lote)}) {d} ERRO: {e}")
+            msg = str(e).strip() or f"{type(e).__name__} (sem mensagem)"
+            db.gravar_boletim(conn, c.id, d, "erro", erro=msg[:500])
+            log(f"[{c.id}] ({n}/{len(lote)}) {d} ERRO: {msg}")
             if seguidos >= 3:  # site provavelmente fora do ar: para e tenta na próxima execução
                 log(f"[{c.id}] 3 erros seguidos; parando. Continua na próxima execução.")
                 break
