@@ -740,6 +740,21 @@ function limparFiltros() {
     if (typeof mostrarVoz === 'function') mostrarVoz('');
     renderizarGrid();
 }
+// logo do topo: volta para a lista completa, sem busca nem filtros (as praças escolhidas continuam)
+function irParaInicio(ev) {
+    if (!dados) return;            // ainda sem dados: o link recarrega a página
+    ev.preventDefault();
+    fecharFolha();
+    fecharMercados();
+    if (det) {
+        if (typeof devolverFiltroLocal === 'function') devolverFiltroLocal();
+        Graf.zoomH = Graf.fmtCurta = Graf.fmtLonga = null;
+        fecharDetalhe(true);
+    }
+    history.replaceState(null, '', location.pathname);
+    limparFiltros();
+    window.scrollTo(0, 0);
+}
 function filtrarCategoria(cat) { categoriaAtual = cat; renderizarGrid(); }
 // detalhe: inclui/retira uma praça do gráfico (sempre fica pelo menos uma)
 function alternarPracaDetalhe(id) {
