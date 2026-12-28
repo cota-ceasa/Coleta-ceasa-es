@@ -60,13 +60,38 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: coleta
   cancel-in-progress: false
 
 jobs:
+  # O relógio (relogio.yml) dispara a coleta na hora certa. Os crons acima ficam de reserva e,
+  # como o GitHub os atrasa, uma execução agendada é pulada se outra coleta começou há menos de
+  # 50 min (a da madrugada nunca é pulada).
+  checar:
+    runs-on: ubuntu-latest
+    outputs:
+      rodar: ${{ steps.c.outputs.rodar }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          rodar=true
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "17 6 * * *" ]; then
+            desde=$(date -u -d '50 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+            n=$(gh api "repos/$GH_REPO/actions/workflows/coleta.yml/runs?per_page=20" \
+                 --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and .run_started_at >= \"$desde\" and (.conclusion == null or .conclusion == \"success\"))] | length" || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then rodar=false; echo "::notice::outra coleta começou há menos de 50 min; esta execução agendada foi pulada"; fi
+          fi
+          echo "rodar=$rodar" >> "$GITHUB_OUTPUT"
+
   coleta:
+    needs: checar
+    if: ${{ needs.checar.outputs.rodar == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ (inputs.limite_min != '' && inputs.limite_min != null || github.event.schedule == '17 6 * * *') && 360 || 120 }}
     environment:

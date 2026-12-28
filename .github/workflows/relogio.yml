@@ -1,0 +1,62 @@
+name: Relógio da coleta
+
+# O agendamento (cron) do GitHub atrasa horas e descarta a maioria das execuções da coleta
+# (em dez/2026 rodavam ~6 das 16 por dia). Este workflow fica acordado até ~5h50 e dispara a
+# coleta (coleta.yml) na hora certa, pela API (workflow_dispatch, que o GITHUB_TOKEN pode chamar).
+# No fim, dispara a si mesmo para continuar; o cron abaixo religa a corrente se ela parar.
+# Horários (Brasília): 05:13 a 10:13 de hora em hora e 06:37 a 22:37 a cada 2 h.
+# A madrugada (03:17, carga do histórico) continua no cron do coleta.yml.
+on:
+  schedule:
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: relogio
+  cancel-in-progress: false
+
+jobs:
+  relogio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Disparar a coleta nos horários
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import datetime as dt, subprocess, time
+          UTC = dt.timezone.utc
+          # (hora, minuto) em UTC = Brasília + 3 h
+          HORARIOS = sorted({(h, 13) for h in range(8, 14)} | {(h % 24, 37) for h in range(9, 26, 2)})
+          inicio = dt.datetime.now(UTC)
+          fim = inicio + dt.timedelta(minutes=345)
+          def proximo(agora):
+              for dia in (0, 1):
+                  base = (agora + dt.timedelta(days=dia)).replace(second=0, microsecond=0)
+                  for h, m in HORARIOS:
+                      t = base.replace(hour=h, minute=m)
+                      if t > agora:
+                          return t
+          while True:
+              agora = dt.datetime.now(UTC)
+              t = proximo(agora)
+              if t > fim:
+                  print(f"próximo horário {t:%H:%M} UTC fica para a próxima rodada do relógio", flush=True)
+                  break
+              print(f"aguardando {t:%d/%m %H:%M} UTC", flush=True)
+              time.sleep(max(0, (t - dt.datetime.now(UTC)).total_seconds()))
+              r = subprocess.run(["gh", "workflow", "run", "coleta.yml", "--ref", "main"], capture_output=True, text=True)
+              print(f"{dt.datetime.now(UTC):%H:%M:%S} disparo da coleta: {'ok' if r.returncode == 0 else 'FALHOU ' + r.stderr}", flush=True)
+          EOF
+
+      - name: Continuar a corrente
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run relogio.yml --ref main
