@@ -43,7 +43,8 @@ function carregarPrefs() {
     mercadosSel = perto ? [perto] : Array.isArray(p.mercados) && p.mercados.length ? p.mercados : [p.mercado || 'ES'];
     if (dados) {
         const chaves = new Set(dados.itens.map(i => i.k));
-        favoritos = favoritos.filter(k => chaves.has(k));
+        // favoritos salvos antes da união dos produtos passam para a chave nova
+        favoritos = [...new Set(favoritos.map(k => Unir.chaveAtual(dados, k, c => chaves.has(c))).filter(Boolean))];
         mercadosSel = dados.mercados.map(m => m.id).filter(id => mercadosSel.includes(id));   // ordem do site
         if (!mercadosSel.length) mercadosSel = [dados.mercados[0].id];
     }
@@ -249,7 +250,10 @@ document.addEventListener('click', (e) => {
 });
 
 const mercadoPor = (id) => dados.mercados.find(m => m.id === id);
-const itemPorChave = (k) => dados.itens.find(i => i.k === k);
+const itemPorChave = (k) => {
+    const achar = c => dados.itens.find(i => i.k === c);
+    return achar(k) || achar(Unir.chaveAtual(dados, k, c => !!achar(c)));   // link antigo
+};
 
 const memo = new Map();
 function serie(it, mid) {   // [{d, v}] só com os dias em que o item foi cotado
@@ -284,7 +288,7 @@ async function carregarDados() {
         }
         if (!resp) resp = await fetch('dados.json', { cache: 'no-cache' });
         if (!resp.ok) throw new Error(resp.status);
-        dados = await resp.json();
+        dados = Unir.aplicar(await resp.json());   // junta produtos repetidos (unir.js)
         montarMercados();
         carregarPrefs();
         salvarPrefs();
@@ -313,12 +317,12 @@ function mostrarVazio(html) {
 // palavras que existem no catálogo: buscadas sem tolerância ("abacate" não traz "abacaxi")
 let catalogo = { de: null, txt: '' };
 const noCatalogo = (w) => {
-    if (catalogo.de !== dados) catalogo = { de: dados, txt: dados.itens.map(i => norm(i.p + ' ' + i.d)).join(' | ') };
+    if (catalogo.de !== dados) catalogo = { de: dados, txt: dados.itens.map(i => norm(i.p + ' ' + i.d + ' ' + Unir.textoOriginal(i))).join(' | ') };
     return catalogo.txt.includes(w);
 };
 function casaBusca(it, busca) {
     if (!busca) return true;
-    const alvo = norm(it.p + ' ' + it.d + ' ' + it.d.replace(/\bLonga Vida\b/g, 'LV'));   // aceita também a abreviação mostrada no card
+    const alvo = norm(it.p + ' ' + it.d + ' ' + it.d.replace(/\bLonga Vida\b/g, 'LV') + ' ' + Unir.textoOriginal(it));   // aceita também a abreviação mostrada no card
     const palavras = alvo.split(/[\s\-\/]+/);
     // vírgula separa alternativas ("tomate, batata" = tomate ou batata); dentro de cada uma valem todas as palavras
     return busca.split(',').map(s => s.trim()).filter(Boolean).some(g => g.split(' ').filter(Boolean).every(w => {
@@ -608,6 +612,7 @@ function renderDetalhe() {
         <div>
             <h2 class="text-2xl font-bold text-white leading-tight">${esc(it.p)}${detalhe ? ` <span class="font-semibold text-slate-300">${esc(detalhe)}</span>` : ''}</h2>
             <p class="text-sm text-slate-400 mt-1">${esc(sub)}</p>
+            ${m.o ? `<p class="text-xs text-slate-500 mt-0.5">No boletim: ${esc(m.o)}</p>` : ''}
             <p class="text-xs text-slate-500 mt-0.5">Cotação de ${dataBR(merc.data, true)}${m.dt ? ` · última cotação deste item: ${dataBR(m.dt)}` : ''}${periodicidade(merc).rot !== 'diária' ? ` · <b class="text-ouro">boletim ${periodicidade(merc).rot}</b>` : ''}</p>
         </div>
 
@@ -684,6 +689,7 @@ function renderDetalheMulti() {
                 const m = it.m[id], merc = mercadoPor(id), { c } = variacao(it, id), fr = frescor(it, id);
                 return `<div class="${box} !p-3 ${fr.velho ? 'opacity-70' : ''}">
                     <p class="text-xs font-semibold text-slate-400 flex items-center gap-1.5 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${corMercado(id)}"></span>${esc(nomeCurto(merc))}</p>
+                    ${m.o ? `<p class="text-[11px] text-slate-500 truncate">${esc(m.o)}</p>` : ''}
                     <p class="text-2xl font-bold text-verde-claro leading-tight mt-1">${R$(m.com)}</p>
                     <div class="mt-1 flex items-center gap-1.5 flex-wrap">${chipVar(c)}<span class="text-[11px] ${fr.velho ? 'text-ouro font-bold' : 'text-slate-500'}">${dataCurta(fr.dt)}</span></div>
                 </div>`;
