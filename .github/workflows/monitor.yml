@@ -1,13 +1,10 @@
 name: Monitor de horário dos boletins
 
-# Abre a página de cada CEASA a cada 10 min (seg-sex, 05:20-21:00 de Brasília) e grava no banco
-# quando aparece boletim novo. Cada execução agendada cobre uma janela de até 6 h.
+# Abre a página de cada CEASA a cada 10 min e grava no banco quando aparece boletim novo.
+# Só manual (Run workflow): o agendamento foi desligado porque mantinha o Neon ligado boa parte do dia
+# e gastava a cota de compute. Cada execução vai até a próxima destas horas: 11:20, 17:20 ou 21:00.
 # Relatório: Run workflow com "relatorio" marcado (tabela no resumo da execução).
 on:
-  schedule:
-    - cron: "20 8 * * 1-5"    # 05:20 -> 11:20
-    - cron: "20 14 * * 1-5"   # 11:20 -> 17:20
-    - cron: "20 20 * * 1-5"   # 17:20 -> 21:00
   workflow_dispatch:
     inputs:
       relatorio:

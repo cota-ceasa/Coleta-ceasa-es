@@ -44,16 +44,17 @@ coleta/schema.sql        tabelas (criadas sozinhas)
 3. Depois disso o agendamento (todo dia, a cada 30 min das 05:00 às 12:00) busca só os boletins novos.
    O app é republicado a cada execução.
 
-## Carga do histórico (de madrugada)
+## Carga do histórico
 
-A execução das 03:17 (Brasília) faz a coleta normal e, depois, baixa boletins antigos de todas as
-praças, um ano por vez: começa em 2024; quando 2024 está completo em todas, a madrugada seguinte passa
-para 2023, e assim até 2021 (`CARGA_INICIO`). As outras execuções do dia não fazem carga.
+Toda execução agendada faz a coleta normal e, com o tempo que sobra, baixa boletins antigos. Cada praça
+avança sozinha, um ano por vez: ao completar 2024 passa para 2023, até 2022 (`CARGA_INICIO`). Um site fora
+do ar só atrasa a própria praça (tabela `parametro`, chave `historico_inicio_<ID>`). 2021 não cabe em
+1 GB sem compactar a tabela `cotacao`.
 
 Limite do Neon (plano gratuito: 1 GB de banco, 5 GB/mês de transferência, 100 CU-horas/mês): a coleta
 estima o próprio uso (tabela `uso_banco`, linha `[uso do Neon no mês]` no fim de cada log) e a carga
-só continua enquanto transferência e compute estão abaixo de 60% do plano, proporcional ao dia do mês,
-e o banco abaixo de 600 MB. Para caber em 1 GB, as linhas brutas (texto lido de cada boletim) só ficam
+só continua enquanto transferência e compute estão abaixo de 85% do plano no mês
+e o banco abaixo de 90% (922 MB). Para caber em 1 GB, as linhas brutas (texto lido de cada boletim) só ficam
 guardadas por 90 dias (`DIAS_LINHAS_BRUTAS`); as cotações ficam todas. Para parar a carga: variável do repositório `CARGA_INICIO` = `parar`.
 
 ## Como funciona a conferência
