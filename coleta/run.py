@@ -138,6 +138,33 @@ def normalizar(conn, c):
         log(f"[{c.id}] {n} boletins normalizados")
 
 
+def carregar_historico(conn, alvo, limite, prazo, coletar_antigos):
+    """Baixa boletins antigos. Cada praça tem o próprio ano de início (parâmetro historico_inicio_<ID>)
+    e recua um ano quando completa o atual: um site fora do ar só atrasa a própria praça.
+    coletar_antigos(c, desde) devolve quantos boletins ainda faltam no período."""
+    geral = uso.parametro(conn, "historico_inicio", "2024-01-01")   # ponto de partida (era único para todas)
+    for c in alvo:
+        pode, txt = uso.situacao(conn, conn.bytes, time.time() - conn.inicio)
+        if not pode:
+            log(f"[histórico] parando: uso do Neon no teto -> {txt}")
+            return
+        if prazo and dt.datetime.now(BRT) >= prazo:
+            log("[histórico] sem tempo nesta execução; continua na próxima")
+            return
+        chave = f"historico_inicio_{c.id}"
+        hist = max(dt.date.fromisoformat(uso.parametro(conn, chave, geral)), limite)
+        log(f"[histórico] {c.id}: carga desde {hist} (limite {limite})")
+        try:
+            falta = coletar_antigos(c, hist)
+        except Exception as e:  # noqa: BLE001  (histórico é extra: não conta como falha)
+            print(f"[{c.id}] histórico FALHOU: {e}")
+            continue
+        if not falta and hist > limite:
+            novo = max(limite, hist.replace(year=hist.year - 1))
+            uso.gravar_parametro(conn, chave, novo.isoformat())
+            log(f"[histórico] {c.id}: completo desde {hist}; a próxima execução começa em {novo}")
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)   # no GitHub Actions o log aparece na hora, não só no fim
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
@@ -227,41 +254,21 @@ def main():
                 print(f"[{c.id}] FALHOU: {e}")
             finally:
                 ctx.close()
-        # carga do histórico: só na execução da madrugada, um ano a mais por vez, e só enquanto o uso
-        # do plano gratuito do Neon estiver abaixo de 60% (proporcional ao dia do mês; veja coleta/uso.py)
+        # carga do histórico: cada praça recua um ano por vez, no próprio ritmo, e só enquanto o uso do
+        # plano gratuito do Neon estiver abaixo dos tetos de coleta/uso.py
         try:
             limite_hist = dt.date.fromisoformat(a.historico) if a.historico else None
         except ValueError:   # ex.: CARGA_INICIO=parar
             limite_hist = None
         # a carga do histórico roda em TODAS as execuções agendadas (antes, só na madrugada), com o tempo que sobrar
         if (a.madrugada or os.environ.get("HISTORICO_SEMPRE", "1") == "1") and limite_hist and not a.renormalizar and not a.inicio:
-            hist = dt.date.fromisoformat(uso.parametro(conn, "historico_inicio", "2024-01-01"))
-            hist = max(hist, limite_hist)
-            log(f"[histórico] carga desde {hist} (limite {limite_hist}); até {a.max_historico} boletins por praça")
-            completo = True
-            for c in alvo:
-                pode, txt = uso.situacao(conn, conn.bytes, time.time() - conn.inicio)
-                if not pode:
-                    log(f"[histórico] parando: uso do Neon no teto de 60% -> {txt}")
-                    completo = False
-                    break
-                if prazo and dt.datetime.now(BRT) >= prazo:
-                    log("[histórico] sem tempo nesta execução; continua na próxima")
-                    completo = False
-                    break
+            def coletar_antigos(c, hist):
                 ctx = contexto(browser, accept_downloads=True, **getattr(c, "contexto", {}))
                 try:
-                    falta = coletar(c, ctx.new_page(), conn, hist, inicio - dt.timedelta(days=1), a.max_historico, prazo)
-                    completo = completo and not falta
-                except Exception as e:  # noqa: BLE001  (histórico é extra: não conta como falha)
-                    print(f"[{c.id}] histórico FALHOU: {e}")
-                    completo = False
+                    return coletar(c, ctx.new_page(), conn, hist, inicio - dt.timedelta(days=1), a.max_historico, prazo)
                 finally:
                     ctx.close()
-            if completo and hist > limite_hist:
-                novo = max(limite_hist, hist.replace(year=hist.year - 1))
-                uso.gravar_parametro(conn, "historico_inicio", novo.isoformat())
-                log(f"[histórico] {hist.year} completo em todas as praças; próxima madrugada começa {novo.year}")
+            carregar_historico(conn, alvo, limite_hist, prazo, coletar_antigos)
         browser.close()
 
     for c in alvo:

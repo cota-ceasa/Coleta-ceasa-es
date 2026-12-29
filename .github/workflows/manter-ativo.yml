@@ -1,6 +1,6 @@
 name: Manter repositório ativo
 
-# O GitHub desativa os agendamentos (coleta, monitor) de repositórios públicos sem commits por
+# O GitHub desativa os agendamentos (coleta, relógio) de repositórios públicos sem commits por
 # 60 dias. Uma vez por mês este workflow grava a data em .github/atividade.txt e faz um commit,
 # para a coleta automática nunca parar sozinha. Não mexe no app nem nos dados.
 on:
