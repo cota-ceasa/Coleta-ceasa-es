@@ -18,6 +18,7 @@ Se o site mudar, rode:  python -m coleta.run --discover RS
 """
 import datetime as dt
 import io
+import json
 import os
 import re
 from html import unescape
@@ -30,15 +31,15 @@ from .base import parse_data
 URL = os.environ.get("CEASA_RS_URL", "https://www.ceasa.rs.gov.br/cotacoes-de-precos")
 MESES = {m: i for i, m in enumerate(["JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO",
                                      "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"], 1)}
-# Pastas conhecidas (página de 05/11/2026). Usadas só se a página da CEASA-RS não abrir; meses novos
-# vêm sempre da página.
+# Pastas conhecidas (página de 29/12/2026). Usadas só se a página da CEASA-RS não abrir, junto com a
+# última lista lida com sucesso (ARQ_INDICE, guardada no cache do Actions); meses novos vêm da página.
 PASTAS_CONHECIDAS = {
     (2026, 1): "11rUjgzDqn89DVZrhPdWcP02LP9Ja4EoK", (2026, 2): "1WMryDfV3gbj7zRk3jP1mDtl-vIE9vAHb",
     (2026, 3): "1rFc6Z9rOw5xVa4OjfVw--0-UzzsB8TzM", (2026, 4): "1b6asTJ_sXoARJTuTF4tSK2UMdQkE91Wo",
     (2026, 5): "16v6bWKgFIvjeM1p_xZHDXOKmiUhxaEh0", (2026, 6): "18RTfDm-OdK20nLiKtfGewehBQOHzGnI5",
     (2026, 7): "1TVaSs06V-NqYy9ZRh3c4TpM6dWSSV8jv", (2026, 8): "1IrZZFzbjU1BiOTHKg1tEO4wXG6WRs8t3",
     (2026, 9): "1l6U96VcWQlLthmcHyAAyhc4CYS1OgY0n", (2026, 10): "18lqVzFcmSVyUCLTtHiY9rGJSxdEao210",
-    (2026, 11): "1dEPfz7Rxnf4mC8ysKhufxGDX5Tr2xTq-",
+    (2026, 11): "1dEPfz7Rxnf4mC8ysKhufxGDX5Tr2xTq-", (2026, 12): "1x0I_1lUJY_9otj-QkaRjLjxdiVJnoYaJ",
     (2025, 1): "10SWzeoDawGWprypRLhLMUVd97s-Kf17I", (2025, 2): "1W_yLS8pgfBhB_TgjG1L-RO0AE6RuyC0G",
     (2025, 3): "1VloQjTaLYRI2D3Je5_Of3KZ1PaU3W9Jb", (2025, 4): "1yoQhm2ovgXxpK0vvr4aST7bhnWK4BEJD",
     (2025, 5): "1aNMcZfkufEg5VhoK4FtvMHOSqxsZGgB4", (2025, 6): "1G4Uc7KEHffebxarUKKBWu1rP2bxdzBhT",
@@ -81,6 +82,25 @@ APELIDOS = {
 SECOES_FORA = ("FLORES", "CARNES")   # basta conter ('CENTRAL DE FLORES', 'CENTRAL DAS FLORES')
 PRECO = re.compile(r"^\d{1,3}(?:[.,]\d{3})*[.,]\d{2}$|^\d+[.,]\d{2}$")
 _CACHE = {}   # índice da página (ano, mês) -> id da pasta
+# última lista de pastas lida da página (sobrevive entre execuções pelo cache do Actions)
+ARQ_INDICE = os.environ.get("CACHE_INDICE_RS", "cache/indices/rs.json")
+
+
+def _ler_indice_salvo():
+    try:
+        with open(ARQ_INDICE, encoding="utf-8") as f:
+            return {tuple(int(x) for x in k.split("-")): v for k, v in json.load(f).items()}
+    except Exception:  # noqa: BLE001 (sem arquivo / arquivo inválido)
+        return {}
+
+
+def _salvar_indice(idx):
+    try:
+        os.makedirs(os.path.dirname(ARQ_INDICE) or ".", exist_ok=True)
+        with open(ARQ_INDICE, "w", encoding="utf-8") as f:
+            json.dump({f"{a}-{m}": v for (a, m), v in sorted(idx.items())}, f)
+    except Exception as e:  # noqa: BLE001
+        print(f"[RS] não consegui guardar a lista de pastas ({e})")
 
 
 def _norm(t):
@@ -157,9 +177,16 @@ class ColetorRS(ColetorBA):
                 idx = indice(self._abrir(page, URL))
                 if not idx:
                     raise RuntimeError("nenhuma pasta de mês na página (o site mudou? rode --discover RS)")
+                _salvar_indice(idx)
             except Exception as e:  # noqa: BLE001
-                print(f"[RS] página de cotações não abriu ({str(e).splitlines()[0]}); usando as pastas conhecidas")
-                idx = {}
+                salvo = _ler_indice_salvo()
+                print(f"[RS] página de cotações não abriu ({str(e).splitlines()[0]}); usando as pastas conhecidas"
+                      f" e a última lista guardada ({len(salvo)} meses)")
+                idx = salvo
+                hoje = dt.date.today()
+                if (hoje.year, hoje.month) not in {**PASTAS_CONHECIDAS, **idx}:
+                    print(f"[RS] AVISO: pasta de {hoje.month:02d}/{hoje.year} desconhecida; os boletins deste mês"
+                          " ficam para a próxima execução em que a página abrir")
             _CACHE[URL] = {**PASTAS_CONHECIDAS, **idx}
         return _CACHE[URL]
 

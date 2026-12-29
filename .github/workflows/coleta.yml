@@ -148,6 +148,17 @@ jobs:
           key: cotacoes-${{ github.run_id }}
           restore-keys: cotacoes-
 
+      # Últimas listas de pastas/links lidas dos sites (ex.: coleta/ceasas/rs.py), para quando a
+      # página do site não abrir numa execução.
+      - name: Restaurar índices dos sites
+        if: ${{ inputs.discover == '' && !inputs.diagnostico }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/indices
+          key: indices-${{ github.run_id }}
+          restore-keys: indices-
+
       - name: Coletar boletins
         if: ${{ inputs.discover == '' && !inputs.diagnostico }}
         # trava de segurança: o passo para antes do limite do job e libera a fila das próximas coletas
@@ -187,6 +198,14 @@ jobs:
         with:
           path: cache/cotacoes.pkl.gz
           key: cotacoes-${{ hashFiles('cache/cotacoes.pkl.gz') }}
+
+      - name: Guardar índices dos sites
+        if: ${{ always() && inputs.discover == '' && !inputs.diagnostico && hashFiles('cache/indices/**') != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: cache/indices
+          key: indices-${{ hashFiles('cache/indices/**') }}
 
       - name: Guardar boletins brutos e diagnósticos
         if: always()
