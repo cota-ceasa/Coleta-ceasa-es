@@ -110,6 +110,9 @@ cada mês (arquivo `.github/atividade.txt`), para a coleta nunca parar sozinha.
 ## Se der erro
 
 - `formulário mudou` / `a lista de datas não carregou`: rode `discover` e confira `pagina.png`.
+- Data ignorada: um boletim que falha mais de 10 vezes depois das 21:00 do seu dia não é mais tentado naquela
+  praça (`MAX_FALHAS` e `HORA_ESPERADA` em `coleta/db.py`). Para tentar de novo, rode com `rebaixar` marcado,
+  `inicio` na data e a praça em `ceasas`.
 - `3 erros seguidos`: o site provavelmente está fora do ar; a próxima execução continua de onde parou.
 - Site recusando o servidor do GitHub: rode no seu computador com `--headed` (mesmo comando acima),
   apontando `DATABASE_URL` para o mesmo banco.

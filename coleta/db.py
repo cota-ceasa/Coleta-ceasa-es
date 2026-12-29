@@ -146,20 +146,28 @@ def registrar_ceasas(conn, coletores):
     conn.commit()
 
 
-# boletim antigo que já deu erro tantas vezes é dado como perdido (ex.: arquivo corrompido no site):
-# sem isso, 3 erros seguidos travam a carga do histórico daquela praça para sempre
-MAX_TENTATIVAS = 8
-DIAS_DESISTIR = 30   # só desiste de boletins com mais de 30 dias
+# Boletim que falhou (erro ou "sem dados") mais de MAX_FALHAS vezes depois do horário esperado não virá
+# mais: a data é ignorada naquela praça. Para tentar de novo: Run workflow com "rebaixar".
+MAX_FALHAS = 10
+# horário esperado = 21:00 (Brasília) do dia do boletim. O monitor (25/11 a 29/12/2026) viu publicações até
+# 20:34; falhas antes disso não contam, porque o boletim ainda pode sair.
+HORA_ESPERADA = dt.time(21, 0)
+BRT = dt.timezone(dt.timedelta(hours=-3))
+
+
+def passou_do_horario(data, agora=None):
+    agora = agora or dt.datetime.now(BRT)
+    return agora >= dt.datetime.combine(data, HORA_ESPERADA, BRT)
 
 
 def datas_resolvidas(conn, ceasa):
-    """Datas que não precisam ser baixadas de novo: 'ok', 'sem_dados' antigos e 'erro' antigos que
-    já falharam MAX_TENTATIVAS vezes (mais de DIAS_DESISTIR dias). 'erro' e 'sem_dados' recentes são tentados outra vez."""
+    """Datas que não precisam ser baixadas de novo: 'ok', 'sem_dados' com mais de DIAS_RETENTAR dias e as
+    que falharam mais de MAX_FALHAS vezes depois do horário esperado."""
     corte = dt.date.today() - dt.timedelta(days=DIAS_RETENTAR)
     linhas = conn.consultar(
         "SELECT data FROM boletim WHERE ceasa_id = %s AND (status = 'ok' OR (status = 'sem_dados' AND data < %s)"
-        " OR (status = 'erro' AND data < %s AND COALESCE(tentativas, 0) >= %s))",
-        (ceasa, conn.d(corte), conn.d(dt.date.today() - dt.timedelta(days=DIAS_DESISTIR)), MAX_TENTATIVAS))
+        " OR COALESCE(tentativas, 0) > %s)",
+        (ceasa, conn.d(corte), MAX_FALHAS))
     return {_data(r[0]) for r in linhas}
 
 
@@ -167,7 +175,7 @@ def gravar_boletim(conn, ceasa, data, status, hash=None, linhas=None, erro=None)
     agora = dt.datetime.now(dt.timezone.utc)
     agora = agora if conn.pg else agora.strftime("%Y-%m-%d %H:%M:%S")
     d = conn.d(data)
-    tent = 1 if status == "erro" else 0
+    tent = 1 if status in ("erro", "sem_dados") and passou_do_horario(data) else 0   # falhas que contam
     cur = conn.executar(
         "UPDATE boletim SET status = %s, pdf_sha256 = %s, erro = %s, normalizado = FALSE, coletado_em = %s, "
         "tentativas = CASE WHEN %s = 1 THEN COALESCE(tentativas, 0) + 1 ELSE COALESCE(tentativas, 0) END "
