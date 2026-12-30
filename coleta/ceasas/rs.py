@@ -431,7 +431,8 @@ def tipo_arquivo(nome, href=""):
 
 def data_do_nome(nome):
     """'Cotacao 16/11/2026.pdf' / 'Cotação 31-01-2025' / 'Cotacao_29_07_2026.pdf' -> date."""
-    m = re.search(r"(\d{1,2})[/_.\-](\d{1,2})[/_.\-](\d{4}|\d{2})(?!\d)", nome)
+    # aceita espaços em volta do separador ('Cotação - 30 -09-2024')
+    m = re.search(r"(\d{1,2})\s*[/_.\-]\s*(\d{1,2})\s*[/_.\-]\s*(\d{4}|\d{2})(?!\d)", nome)
     if not m:
         return None
     try:

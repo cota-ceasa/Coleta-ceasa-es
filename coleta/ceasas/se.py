@@ -48,9 +48,18 @@ def itens_da_pagina(html):
         t = _norm(re.sub(r"<[^>]+>", " ", txt)).replace("_", " ")
         if "ATACADO" not in t or "CEASA" not in t:
             continue
-        m = re.search(r"(\d{1,2})\s*(?:DE\s+)?(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\s*(?:DE\s+)?(\d{4})", t)
+        m = re.search(r"(\d{1,2})\s*(?:DE\s+)?(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*(?:\s*(?:DE\s+)?(\d{4}))?", t)
         if m:
-            out.append((dt.date(int(m.group(3)), MESES[m.group(2)], int(m.group(1))), t, unescape(href)))
+            mes, dia = MESES[m.group(2)], int(m.group(1))
+            if m.group(3):
+                ano = int(m.group(3))
+            else:   # desde out/2026 o título não traz o ano ("... 13, 15 E 20 DE OUTUBRO"): o mais recente possível
+                hoje = dt.date.today()
+                ano = hoje.year if (mes, dia) <= (hoje.month, hoje.day) else hoje.year - 1
+            try:
+                out.append((dt.date(ano, mes, dia), t, unescape(href)))
+            except ValueError:
+                pass
             continue
         n = re.search(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b", t)   # data em números (ex.: 22/10/2026)
         if n:
