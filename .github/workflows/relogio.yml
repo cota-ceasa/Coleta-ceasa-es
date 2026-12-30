@@ -46,7 +46,10 @@ jobs:
               agora = dt.datetime.now(UTC)
               t = proximo(agora)
               if t > fim:
-                  print(f"próximo horário {t:%H:%M} UTC fica para a próxima rodada do relógio", flush=True)
+                  # espera até o fim desta rodada antes de passar a vez: sem isso, à noite (próximo
+                  # horário só de manhã) o relógio saía na hora e se disparava em laço a cada segundos
+                  print(f"próximo horário {t:%H:%M} UTC fica para a próxima rodada; aguardando até {fim:%H:%M} UTC", flush=True)
+                  time.sleep(max(0, (fim - dt.datetime.now(UTC)).total_seconds()))
                   break
               print(f"aguardando {t:%d/%m %H:%M} UTC", flush=True)
               time.sleep(max(0, (t - dt.datetime.now(UTC)).total_seconds()))
@@ -59,4 +62,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh workflow run relogio.yml --ref main
+        run: |
+          # trava de segurança: se esta rodada durou menos de 30 min, algo deu errado; não se
+          # redispara (o cron a cada 4 h religa o relógio)
+          inicio=$(gh api "repos/$GH_REPO/actions/runs/${{ github.run_id }}" --jq .run_started_at)
+          dur=$(( $(date -u +%s) - $(date -u -d "$inicio" +%s) ))
+          if [ "$dur" -lt 1800 ]; then echo "::warning::rodada curta (${dur}s); a corrente não continua"; exit 0; fi
+          gh workflow run relogio.yml --ref main
